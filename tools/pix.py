@@ -66,9 +66,17 @@ class Sprite:
 HEAD = disc(16, 11, 6.6)
 BODY = ell(14, 19.6, 5.4, 4.2)
 
-def legs(s, c, two=True):
-    s.put(rect(10, 22, 11, 24), dk(c, .32))
-    s.put(rect(15, 22, 16, 24), dk(c, .14))
+FRAME = 0  # 0 stand, 1 stride A, 2 stride B, 3 jump
+LEGS = {
+    0: (rect(10, 22, 11, 24), rect(15, 22, 16, 24)),
+    1: (rect(8, 22, 9, 23) | pts((8, 24)), rect(16, 22, 17, 24)),
+    2: (rect(11, 22, 12, 24), rect(14, 22, 15, 23)),
+    3: (rect(9, 22, 10, 23), rect(16, 21, 17, 23) - pts((16, 23))),
+}
+def legs(s, c, two=True, back=None, front=None):
+    b, f = LEGS[FRAME]
+    s.put(b, back or dk(c, .32))
+    s.put(f, front or dk(c, .14))
 def arm(s, c):
     s.put(pts((17, 18), (18, 18), (17, 19), (18, 19), (18, 20)), dk(c, .08))
 def eye(s, x=18, y=9, col='#1a1423', big=False):
@@ -176,7 +184,7 @@ def sheep(c):
 
 def robot(c):
     s = Sprite(c['line']); m = c['main']
-    s.put(rect(10, 22, 11, 24), dk(m, .3)); s.put(rect(15, 22, 16, 24), dk(m, .1))
+    legs(s, m, back=dk(m, .3), front=dk(m, .1))
     s.body(rect(9, 15, 19, 22), m)
     s.put(rect(12, 17, 16, 20), c['sub']); s.put(pts((13, 18)), c['acc']); s.put(pts((15, 18)), c['acc2'])
     s.put(pts((19, 17), (20, 17), (20, 18), (20, 19)), dk(m, .1))
@@ -309,7 +317,7 @@ def deer(c):
 
 def frog(c):
     s = Sprite(c['line']); m = c['main']
-    s.put(rect(9, 22, 12, 24) - pts((9, 22)), dk(m, .3)); s.put(rect(15, 22, 17, 24), dk(m, .14))
+    legs(s, m, back=dk(m, .3), front=dk(m, .14))
     s.body(BODY, m)
     s.put(ell(15.4, 20.4, 3, 2.4), c['sub'])
     s.body(ell(15.6, 12.2, 7.4, 5.2), m)
@@ -352,7 +360,7 @@ def chick(c):
 
 def panda(c):
     s = Sprite(c['line']); m = c['main']; k = c['line']
-    s.put(rect(10, 22, 11, 24), '#2b2b33'); s.put(rect(15, 22, 16, 24), '#2b2b33')
+    legs(s, '#2b2b33', back='#1d1d24', front='#2b2b33')
     s.body(BODY, '#2b2b33')
     s.put(ell(15.6, 20.2, 2.6, 2.4), '#fafafa')
     s.body(HEAD, m)

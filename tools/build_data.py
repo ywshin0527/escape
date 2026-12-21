@@ -52,9 +52,22 @@ pals = colors()
 avs = []
 for key, name, unlock, trait in AV:
     c = pals[key]
-    px = DRAW[key](c).px
-    pal, rows = encode(px)
-    avs.append(dict(key=key, name=name, unlock=unlock, trait=trait, pal=pal, rows=rows, an=anchors(key), bg=c['main']))
+    import pix
+    frames = []
+    for fr in range(4):
+        pix.FRAME = fr
+        frames.append(DRAW[key](c).px)
+    pix.FRAME = 0
+    pal = []
+    for px in frames:
+        for col in px.values():
+            if col not in pal: pal.append(col)
+    def enc(px):
+        return [''.join('.' if (x, y) not in px else CH[pal.index(px[(x, y)])] for x in range(28)) for y in range(28)]
+    fr_rows = [enc(px) for px in frames]
+    # frames 1-3 only store rows that differ from frame 0
+    diffs = [{str(y): r[y] for y in range(28) if r[y] != fr_rows[0][y]} for r in fr_rows[1:]]
+    avs.append(dict(key=key, name=name, unlock=unlock, trait=trait, pal=pal, rows=fr_rows[0], frames=diffs, an=anchors(key), bg=c['main']))
 PRICE = dict(head=60, face=40, neck=40, back=90, tail=70)
 accs = []
 for i, a in enumerate(acc_list()):
