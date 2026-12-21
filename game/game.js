@@ -1689,7 +1689,7 @@ let toastT = 0;
 function toast(t) { const e = $('toast'); e.textContent = t; e.classList.add('on'); clearTimeout(toastT); toastT = setTimeout(() => e.classList.remove('on'), 1400); }
 
 // ------------------------------------------------------------------ screens
-const layers = ['menu', 'pause', 'avatar', 'rest', 'how', 'modal', 'story'];
+const layers = ['menu', 'pause', 'avatar', 'rest', 'how', 'modal'];
 function show(name) {
   screen = name;
   layers.forEach(l => $(l).classList.toggle('on', l === name));
@@ -1716,7 +1716,7 @@ $('mNo').onclick = () => { $('modal').classList.remove('on'); modalCb = null; };
 
 $('bCont').onclick = () => play(S.floor);
 $('bNew').onclick = () => {
-  const go = () => { S.floor = 1; S.score = 0; S.scoreAt = 0; S.up = freshSave().up; S.started = true; save(); openStory(); };
+  const go = () => { S.floor = 1; S.score = 0; S.scoreAt = 0; S.up = freshSave().up; S.started = true; save(); play(1); };
   if (S.started) ask('1층부터 새로 시작할까요? 강화는 초기화되고, 보석·별 조각·아바타·장신구는 남아요.', go); else go();
 };
 $('bAvatar').onclick = () => openAvatar();
@@ -1854,95 +1854,11 @@ $('rtShop').onclick = () => { rTab = 'shop'; renderRest(); forgeSay('shop'); };
 $('rGo').onclick = () => { sprite = spriteSet(); show('play'); };
 function showWin() { show('menu'); ask('99층 꼭대기에 도착했어요! 별빛 용 아바타가 열렸어요. 메뉴로 돌아갈까요?', () => show('menu')); }
 
-// ------------------------------------------------------------------ prologue
-const STORY = [
-  '구름 위까지 솟은 99층짜리 탑이 있었어요.',
-  '꼭대기에는 소원을 들어주는 별이 산다는 소문이 있었죠.',
-  '그런데 그날 밤, 탑 아래에서 용암이 깨어났어요!',
-  '멈추면 뒤에서 거대한 파도가 덮쳐와요. 꼭대기까지 쉬지 말고 달려요!',
-];
-let story = { i: 0, t: 0, chars: 0, ground: 0 };
-function openStory() { audio(); story = { i: 0, t: 0, chars: 0, ground: 0 }; menuSprite = spriteSet(); show('story'); $('storyText').textContent = ''; }
-function storyNext() {
-  if (story.chars < STORY[story.i].length) { story.chars = STORY[story.i].length; return; }
-  story.i++; story.t = 0; story.chars = 0;
-  if (story.i >= STORY.length) { $('storyText').textContent = ''; play(1); }
-}
-function drawTower(cx0, baseY, lit) {
-  const fh = 22, w = 86;
-  for (let f = 0; f < 100; f++) {
-    const y = baseY - (f + 1) * fh; if (y > VH || y < -fh) continue;
-    const x = cx0 - w / 2 + (f % 2 ? 1 : 0);
-    ctx.fillStyle = '#1b1230'; ctx.fillRect(x - 3, y, w + 6, fh);
-    ctx.fillStyle = '#2c1f4d'; ctx.fillRect(x, y + 2, w, fh - 2);
-    ctx.fillStyle = '#3d2b66'; ctx.fillRect(x, y + 2, w, 1); ctx.fillRect(x - 3, y, w + 6, 2);
-    for (let k = 0; k < 4; k++) { const on = lit && hash(f, k + Math.floor(story.t * 1.5)) > .35; ctx.fillStyle = on ? '#ffd57a' : '#140d24'; ctx.fillRect(x + 9 + k * 20, y + 8, 8, 9); if (on) { ctx.fillStyle = '#fff1c4'; ctx.fillRect(x + 9 + k * 20, y + 8, 8, 2); } }
-    if (f === 98) { ctx.fillStyle = '#ffd23f'; ctx.fillRect(x - 3, y, w + 6, 3); }
-  }
-}
-function drawStory(dt) {
-  story.t += dt; story.chars = Math.min(STORY[story.i].length, story.chars + dt * 22);
-  $('storyText').textContent = STORY[story.i].slice(0, Math.floor(story.chars));
-  const t = story.t, sc = story.i;
-  // sky
-  const sk = ctx.createLinearGradient(0, 0, 0, VH); sk.addColorStop(0, '#05030e'); sk.addColorStop(1, sc >= 2 ? '#4a1208' : '#2a1650'); ctx.fillStyle = sk; ctx.fillRect(0, 0, VW, VH);
-  for (let i = 0; i < 90; i++) { ctx.globalAlpha = .3 + .7 * Math.abs(Math.sin(t * 1.5 + i)); ctx.fillStyle = '#ffffff'; ctx.fillRect(hash(i, 1) * VW | 0, hash(i, 2) * VH * .8 | 0, 1, 1); } ctx.globalAlpha = 1;
-  const sx = Math.round((sc > 0 && sc < 2) ? (Math.random() - .5) * 0 : 0);
-  if (sc === 0 || sc === 1) {
-    // pan: scene 0 rises from the base, scene 1 reaches the top
-    const total = 100 * 22;
-    const pan = sc === 0 ? Math.min(1, t / 6) * 400 : 400 + Math.min(1, t / 3.5) * (total - 400 - 120);
-    const baseY = VH - 20 + pan;
-    // hills
-    ctx.fillStyle = '#120a22'; for (let x = 0; x < VW; x += 4) ctx.fillRect(x, baseY - 8 - Math.round(Math.sin(x * .03) * 6), 4, 60);
-    drawTower(VW / 2 + sx, baseY, true);
-    const topY = baseY - 99 * 22;
-    if (topY > -80) { const sy = topY - 30, p = 1 + .2 * Math.sin(t * 3); const gr = ctx.createRadialGradient(VW / 2, sy, 2, VW / 2, sy, 70 * p); gr.addColorStop(0, 'rgba(255,240,170,.95)'); gr.addColorStop(1, 'rgba(255,210,63,0)'); ctx.fillStyle = gr; ctx.fillRect(VW / 2 - 80, sy - 80, 160, 160); ctx.save(); ctx.translate(VW / 2 - 7, sy - 7); ctx.scale(2, 2); drawMap(STAR, STARP, 0, 0, false); ctx.restore(); for (let i = 0; i < 8; i++) { const a = t * 1.2 + i * .8; ctx.fillStyle = '#fff3b0'; ctx.fillRect(Math.round(VW / 2 + Math.cos(a) * 34), Math.round(sy + Math.sin(a) * 20), 1, 1); } }
-    // clouds
-    ctx.fillStyle = 'rgba(200,190,255,.18)'; for (let i = 0; i < 6; i++) { const cyy = ((i * 140 + pan * .6) % (VH + 160)) - 80; const cxx = ((i * 97 + t * 10) % (VW + 120)) - 60; ctx.fillRect(cxx | 0, cyy | 0, 90, 8); ctx.fillRect(cxx + 14 | 0, cyy - 5 | 0, 50, 6); }
-  } else if (sc === 2) {
-    const sh = t < 3 ? (Math.random() - .5) * 4 * Math.min(1, t) : 0;
-    ctx.save(); ctx.translate(Math.round(sh), 0);
-    const baseY = VH - 40;
-    drawTower(VW / 2 + 70, baseY, true);
-    ctx.fillStyle = '#2a1a14'; ctx.fillRect(-10, baseY, VW + 20, 60); ctx.fillStyle = '#5a3a28'; ctx.fillRect(-10, baseY, VW + 20, 3);
-    // cracks
-    ctx.fillStyle = '#ff6a1a'; for (let i = 0; i < 9; i++) { const cx0 = 40 + i * 50; for (let j = 0; j < 6; j++) ctx.fillRect(cx0 + Math.round(Math.sin(i * 3 + j) * 4), baseY + 3 + j * 4, 2, 4); }
-    // runner looking up
-    if (menuSprite) { ctx.save(); ctx.translate(150, baseY); ctx.scale(2, 2); ctx.drawImage(menuSprite[0], -14 - OX, -26 - OY); ctx.restore(); }
-    // lava rising
-    const ly = VH + 10 - Math.max(0, t - .8) * 26;
-    const gl = ctx.createLinearGradient(0, ly - 60, 0, ly); gl.addColorStop(0, 'rgba(255,90,0,0)'); gl.addColorStop(1, 'rgba(255,120,0,.5)'); ctx.fillStyle = gl; ctx.fillRect(-10, ly - 60, VW + 20, 60);
-    for (let x = -10; x < VW + 10; x += 2) { const w = Math.round(Math.sin(x * .05 + t * 3) * 3); ctx.fillStyle = '#ffb000'; ctx.fillRect(x, ly + w, 2, 6); ctx.fillStyle = '#ffe066'; ctx.fillRect(x, ly + w, 2, 2); ctx.fillStyle = '#ff5a00'; ctx.fillRect(x, ly + w + 6, 2, VH); }
-    if (Math.random() < .5) parts.push({ x: Math.random() * VW, y: ly, vx: (Math.random() - .5) * 40, vy: -120 - Math.random() * 100, life: .8, max: .8, col: Math.random() < .5 ? '#ffb000' : '#ff5a00', size: 2, g: 300 });
-    ctx.restore();
-  } else {
-    // side-scroll: runner flees right, wall chases
-    const gy = VH - 60; story.ground += dt * 150;
-    ctx.fillStyle = '#3a1a10'; for (let x = 0; x < VW; x += 4) ctx.fillRect(x, gy - 30 - Math.round(Math.sin((x + story.ground * .3) * .02) * 14), 4, 80);
-    const ts = tileset(THEMES[0]);
-    for (let x = -16; x < VW + 16; x += 16) { const wx = x - (story.ground % 16); ctx.drawImage(ts, (4 + ((Math.floor((x + story.ground) / 16)) & 3)) * 16, 0, 16, 16, Math.round(wx), gy, 16, 16); for (let y = gy + 16; y < VH; y += 16) ctx.drawImage(ts, ((Math.floor((x + story.ground) / 16)) & 3) * 16, 0, 16, 16, Math.round(wx), y, 16, 16); }
-    if (menuSprite) { const fr = [1, 0, 2, 0][Math.floor(t * 12) % 4]; ctx.drawImage(menuSprite[fr], 240 - 14 - OX, gy - 26 - OY + (fr === 0 ? 1 : 0)); }
-    const wx = Math.round(40 + Math.sin(t * 2) * 10 + Math.min(1, t) * 50);
-    drawWave(wx, 0, THEMES[0], t, false);
-    const ly = VH - 14 + Math.sin(t * 2) * 2; ctx.fillStyle = '#ff5a00'; ctx.fillRect(0, ly, VW, 20); ctx.fillStyle = '#ffe066'; for (let x = 0; x < VW; x += 2) ctx.fillRect(x, ly + Math.round(Math.sin(x * .07 + t * 4) * 2), 2, 2);
-  }
-  // particles (story only uses lava spray)
-  for (const q of parts) { q.life -= dt; q.vy += q.g * dt; q.x += q.vx * dt; q.y += q.vy * dt; ctx.globalAlpha = Math.max(0, q.life / q.max); ctx.fillStyle = q.col; ctx.fillRect(q.x | 0, q.y | 0, q.size, q.size); }
-  ctx.globalAlpha = 1; parts = parts.filter(q => q.life > 0);
-  // letterbox
-  ctx.fillStyle = '#000'; ctx.fillRect(0, 0, VW, 18);
-}
-$('storySkip').onclick = () => { story.i = STORY.length - 1; story.chars = 999; storyNext(); };
-$('story').addEventListener('click', e => { if (e.target.id !== 'storySkip') { audio(); storyNext(); } });
-$('replayStory').onclick = () => openStory();
-
 // ------------------------------------------------------------------ input
 let touchMode = false;
 const KEYS = { KeyA: 'l', ArrowLeft: 'l', KeyD: 'r', ArrowRight: 'r', Space: 'j', KeyW: 'j', ArrowUp: 'j', KeyS: 'd', ArrowDown: 'd' };
 addEventListener('keydown', e => {
   if (e.code === 'Escape' || e.code === 'KeyP') { if (screen === 'play') { pauseGame(); e.preventDefault(); } else if (screen === 'pause') show('play'); return; }
-  if (screen === 'story' && (e.code === 'Space' || e.code === 'Enter')) { e.preventDefault(); storyNext(); return; }
   if (e.code === 'KeyM') { audio(); setMusic(!music.on); return; }
   if ((screen === 'menu' || screen === 'pause') && (e.code === 'ArrowUp' || e.code === 'ArrowDown' || e.code === 'KeyW' || e.code === 'KeyS')) {
     const bs = [...$(screen).querySelectorAll('.btns .btn')].filter(b => !b.disabled); if (!bs.length) return;
@@ -2368,7 +2284,7 @@ function forgeSay(kind) {
 
 // ------------------------------------------------------------------ loop
 let last = performance.now();
-function songFor() { return screen === 'story' ? 0 : L ? themeIdx(L.f) : 0; }
+function songFor() { return L ? themeIdx(L.f) : 0; }
 let menuL = null;
 const MENU_P = { x: 0, y: 0, w: 12, h: 20, g: 1, face: 1, vx: 0, mode: 'menu', t: 0, sq: 0, shield: 0, hidden: true };
 function frame(now) {
@@ -2379,8 +2295,6 @@ function frame(now) {
     let left = dt; while (left > 0) { const s = Math.min(1 / 120, left); update(s); input.jp = false; left -= s; }
     stepFade(dt);
     draw(); drawFade();
-  } else if (screen === 'story') {
-    drawStory(dt);
   } else if (screen === 'rest' || (screen === 'modal' && screenBeforeModal === 'rest')) {
     FORGE.draw(dt, sprite);
   } else if (L && (screen === 'pause' || screen === 'modal')) {
