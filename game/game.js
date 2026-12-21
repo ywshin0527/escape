@@ -242,13 +242,38 @@ const SFX = {
 // ------------------------------------------------------------------ level generation
 // tiles: 0 empty, 1 solid, 2 spike up, 3 spike down, 4 spring, 5 speed, 6 sticky, 7 ice, 8 crumble
 const SOLID = [0, 1, 0, 0, 1, 1, 1, 1, 1, 0, 1, 0, 1, 1, 0, 1, 1, 0, 1, 0];
+function floorHazard(L) {
+  const E = L.E; let sc = 0, cols = 0;
+  for (let c = 0; c < L.cols - 40; c++) {
+    const zc = E.zones.some(z => c >= z[0] && c <= z[1]); if (!zc) cols++; let any = zc;
+    for (let y = 0; y < R; y++) { const v = L.get(c, y); if (v === 2 || v === 3 || v === 17) sc++; else if (v === 18 || v === 19) sc += .4; if (v) any = true; }
+    if (!any) sc += .5;
+  }
+  sc += E.traps.length * 3 + E.foes.length * 2 + E.shooters.length * 3 + E.bars.length * 3 + E.droppers.length * 2 + E.leapers.length * 3 + E.winds.length * 2 + E.vents.length * 1.5 + E.cannons.length;
+  sc += E.movers.filter(m => m.kind === 'sink' || m.kind === 'fall').length * 1.5;
+  return sc / Math.max(8, cols) * 100;
+}
+// several candidate layouts per floor; keep the one closest to a steadily rising difficulty curve
+const floorCache = new Map();
 function genFloor(f) {
-  const rnd = mulberry(f * 7919 + 13);
+  if (floorCache.has(f)) return regen(f, floorCache.get(f));
+  const D = Math.min(1, (f - 1) / 98), want = f === 99 ? 40 : 10 + 26 * D;
+  let best = 0, bd = 1e9;
+  for (let v = 0; v < 14; v++) { const d = Math.abs(floorHazard(genFloorSeed(f, v)) - want); if (d < bd) { bd = d; best = v; } }
+  floorCache.set(f, best);
+  return regen(f, best);
+}
+function regen(f, v) { return genFloorSeed(f, v); }
+function genFloorSeed(f, variant) {
+  const rnd = mulberry(f * 7919 + 13 + variant * 104729);
   const ri = (a, b) => a + Math.floor(rnd() * (b - a + 1));
   const th = THEMES[themeIdx(f)];
   const final = f === 99;
-  const len = final ? 210 : Math.min(150, 70 + f * 0.9 + ri(0, 12));
-  const cols = Math.ceil(len) + 40;
+  const D = Math.min(1, (f - 1) / 98);
+  const late = f >= 90, jj = f - 90;
+  const mustN = final ? 36 : late ? (4 + Math.floor(jj / 2)) + (2 + Math.floor(jj / 3)) + 2 : 0;
+  const len = (final ? 210 : Math.min(150, 70 + f * 0.9 + ri(0, 12))) + mustN * 9;
+  const cols = Math.ceil(len) + 40 + mustN * 8;
   const map = new Uint8Array(cols * R);
   const E = { gems: [], stars: [], cannons: [], planes: [], orbs: [], movers: [], foes: [], traps: [], geysers: [], bubbles: [], vines: [], sleds: [], tornados: [], jets: [], portals: [], levers: [], cranes: [], rails: [], zones: [], shooters: [], bars: [], droppers: [], leapers: [], winds: [], vents: [], bumpers: [], toggles: false };
   const set = (x, y, v) => { if (x >= 0 && x < cols && y >= 0 && y < R) map[y * cols + x] = v; };
@@ -283,18 +308,18 @@ function genFloor(f) {
     portal() { flat(5); const pA = x - 2; for (let k = 0; k < 2; k++) { for (let y = 0; y < R; y++) set(x, y, 1); x++; } flat(3); const pB = x - 2; flat(4, { gems: true }); E.portals.push({ ax: pA * T + 8, ay: h * T - 14, bx: pB * T + 8, by: h * T - 14 }); E.zones.push([pA - 3, x + 1]); },
     lever() { flat(4); E.levers.push({ x: (x - 2) * T + 8, y: h * T, on: false }); const l0 = x; const w = ri(11, 14); let gx = x + 1, gh = h - 1; while (gx < l0 + w - 2) { const pw = ri(2, 3); for (let k = 0; k < pw; k++) set(gx + k, gh, 14); gem(gx, gh - 2); gx += pw + 2; gh = Math.max(5, Math.min(h, gh + ri(-2, 1))); } x += w; E.zones.push([l0 - 4, x + 1]); flat(4); },
     rail() { flat(4); const r0 = x; const pts = [[r0 * T, h * T - 2], [(r0 + 7) * T, (h - 5) * T], [(r0 + 14) * T, (h - 5) * T], [(r0 + 19) * T, (h - 3) * T - 2]]; E.rails.push({ pts, s: 0 }); for (let k = 2; k < 19; k += 3) { const q = [r0 * T + k * T, 0]; const yy = k < 7 ? h * T - 2 - (k / 7) * 5 * T : k < 14 ? (h - 5) * T : (h - 5) * T + (k - 14) / 5 * 2 * T; E.gems.push({ x: q[0], y: yy - 26 }); } x += 19; h = Math.max(6, h - 3); E.zones.push([r0 - 1, x + 1]); flat(5); },
-    shooter(intro) { flat(3); const a = x; flat(intro ? 6 : 8, { gems: true }); const sx = x; col(x, h - 2); x++; E.shooters.push({ x: sx * T, y: (h - 2) * T, my: h * T - 10, per: intro ? 2.8 : Math.max(1.7, 2.5 - f * .008), spd: intro ? 100 : 120 + f * .4, t: rnd(), bul: [], flash: 0 }); E.zones.push([a, x + 1]); flat(4); },
-    bar(intro) { flat(3); const a = x; flat(8); const pc = a + 4, pr = intro ? h - 3 : h - 4; set(pc, pr, 1); E.bars.push({ px: pc * T + 8, py: pr * T + 8, n: intro ? 3 : 4, w: (rnd() < .5 ? 1 : -1) * (intro ? 1.5 : 1.8 + f * .004), a: rnd() * 6 }); E.zones.push([a, x]); flat(2); },
-    dropper(intro) { flat(2); const a = x; flat(intro ? 8 : 11, { gems: true }); const cs = intro ? [a + 4] : [a + 3, a + 6, a + 9]; cs.forEach((c, i) => E.droppers.push({ x: c * T + 2, gy: h * T, top: Math.max(0, h - 16) * T, per: intro ? 1.6 : 1.4, t: i * .45, rocks: [] })); E.zones.push([a, x]); flat(2); },
-    leaper(intro) { flat(3); const a = x; const w = intro ? 3 : 4; x += w; E.leapers.push({ x: (a + w / 2) * T, apex: (h - 6) * T, per: intro ? 2.2 : 1.8, t: rnd(), y: null, vy: 0 }); gem(a + 1, h - 5); E.zones.push([a - 1, x + 1]); flat(3); },
+    shooter(intro) { flat(3); const a = x; flat(intro ? 6 : 8, { gems: true }); const sx = x; col(x, h - 2); x++; E.shooters.push({ x: sx * T, y: (h - 2) * T, my: h * T - 10, per: (intro ? 2.8 : 2.4) - .9 * D, spd: (intro ? 95 : 115) + 55 * D, t: rnd(), bul: [], flash: 0 }); E.zones.push([a, x + 1]); flat(4); },
+    bar(intro) { flat(3); const a = x; flat(8); const n = intro || D < .45 ? 3 : 4; const pc = a + 4, pr = n === 3 ? h - 3 : h - 4; set(pc, pr, 1); E.bars.push({ px: pc * T + 8, py: pr * T + 8, n, w: (rnd() < .5 ? 1 : -1) * (1.3 + 1.1 * D) * (intro ? .85 : 1), a: rnd() * 6 }); E.zones.push([a, x]); flat(2); },
+    dropper(intro) { flat(2); const a = x; flat(intro ? 8 : 11, { gems: true }); const cs = intro ? [a + 4] : D < .35 ? [a + 3, a + 8] : [a + 3, a + 6, a + 9]; cs.forEach((c, i) => E.droppers.push({ x: c * T + 2, gy: h * T, top: Math.max(0, h - 16) * T, per: (intro ? 1.7 : 1.5) - .35 * D, t: i * .45, rocks: [] })); E.zones.push([a, x]); flat(2); },
+    leaper(intro) { flat(3); const a = x; const w = intro ? 3 : 4; x += w; E.leapers.push({ x: (a + w / 2) * T, apex: (h - 6) * T, per: (intro ? 2.3 : 2.0) - .6 * D, t: rnd(), y: null, vy: 0 }); gem(a + 1, h - 5); E.zones.push([a - 1, x + 1]); flat(3); },
     sinker(intro) { flat(3); const a = x; const n = intro ? 2 : 3; for (let k = 0; k < n; k++) { const px = (x + 1 + k * 5) * T; E.movers.push({ kind: 'sink', x: px, y: h * T, w: 3 * T, x0: px, y0: h * T, ax: 0, ay: 0, dx: 0, dy: 0 }); gem(x + 2 + k * 5, h - 3); } x += n * 5 + 1; E.zones.push([a - 1, x + 1]); flat(3); },
     fallplat(intro) { flat(3); const a = x; const n = intro ? 3 : 4; for (let k = 0; k < n; k++) { const px = (x + 1 + k * 4) * T; E.movers.push({ kind: 'fall', st: 'idle', t: 0, vy: 0, x: px, y: h * T, w: 2 * T, x0: px, y0: h * T, ax: 0, ay: 0, dx: 0, dy: 0 }); gem(x + 1 + k * 4, h - 3); } x += n * 4 + 1; E.zones.push([a - 1, x + 1]); flat(3); },
     vmover(intro) { flat(3); const a = x; const y0 = h * T; E.movers.push({ kind: 'lift', x: a * T, y: y0, w: 3 * T, x0: a * T, y0, ax: 0, ay: 6 * T, ph: rnd() * 5, dx: 0, dy: 0 }); x += 3; for (let k = 0; k < 3; k++) gem(a + 1, h - 2 - k * 2); h = Math.max(6, h - 6); E.zones.push([a - 1, x + 2]); flat(5, { gems: true }); },
-    wind(intro) { flat(2); const a = x; flat(3); const n = intro ? 2 : 3; for (let k = 0; k < n; k++) { x += 2; flat(3, { gems: true }); } E.winds.push({ x0: a * T, x1: x * T, y0: Math.max(0, h - 10) * T, y1: h * T, spd: intro ? 35 : Math.min(55, 45 + f * .1) }); E.zones.push([a, x]); flat(2); },
-    vent(intro) { flat(3); const a = x; flat(intro ? 6 : 10, { gems: true }); const cs = intro ? [a + 3] : [a + 2, a + 5, a + 8]; cs.forEach((c, i) => E.vents.push({ x: c * T, gy: h * T, ph: i * .8, st: 0 })); E.zones.push([a, x]); flat(2); },
+    wind(intro) { flat(2); const a = x; flat(3); const n = intro ? 2 : 3; for (let k = 0; k < n; k++) { x += 2; flat(3, { gems: true }); } E.winds.push({ x0: a * T, x1: x * T, y0: Math.max(0, h - 10) * T, y1: h * T, spd: (intro ? 32 : 42) + 22 * D }); E.zones.push([a, x]); flat(2); },
+    vent(intro) { flat(3); const a = x; flat(intro ? 6 : 10, { gems: true }); const cs = intro ? [a + 3] : D < .4 ? [a + 3, a + 7] : [a + 2, a + 5, a + 8]; cs.forEach((c, i) => E.vents.push({ x: c * T, gy: h * T, ph: i * .8, st: 0 })); E.zones.push([a, x]); flat(2); },
     toggle(intro) { flat(3); const a = x; const n = intro ? 4 : 6; for (let k = 0; k < n; k++) { const v = k % 2 ? 19 : 18; set(x, h, v); set(x + 1, h, v); gem(x, h - 2); x += 2; if (k < n - 1) x += 2; } E.toggles = true; E.zones.push([a - 1, x + 1]); flat(3); },
     bumper(intro) { flat(3); const a = x; const pf = Math.max(h + 1, Math.min(21, h + 3)); for (let k = 0; k < 7; k++) col(x++, pf); E.bumpers.push({ x: (a + 3.5) * T, y: pf * T - 11, sq: 0 }); for (let k = 0; k < 3; k++) gem(a + 2 + k * 2, h - 5 - k); h = Math.max(7, h - 3); E.zones.push([a - 1, x + 1]); flat(4, { gems: true }); },
-    chaser(intro) { flat(2); const a = x; flat(intro ? 8 : 11, { gems: true }); E.foes.push({ type: 'chase', x: (a + 7) * T, y: (h - 6) * T, y0: (h - 6) * T, spd: intro ? 35 : Math.min(70, 40 + f * .3), dead: false, dt: 0, t: rnd() * 5, face: -1 }); flat(2); },
+    chaser(intro) { flat(2); const a = x; flat(intro ? 8 : 11, { gems: true }); E.foes.push({ type: 'chase', x: (a + 7) * T, y: (h - 6) * T, y0: (h - 6) * T, spd: (intro ? 32 : 40) + 40 * D, dead: false, dt: 0, t: rnd() * 5, face: -1 }); flat(2); },
     troll() { const k = ['hammer', 'trapdoor', 'popspike', 'arrow', 'crusher', 'axe'][Math.floor(rnd() * (f > 4 ? 6 : 3))]; SEG[k](); },
     hammer() { flat(2); const a = x; flat(11, { gems: true }); E.traps.push({ k: 'hammer', tx: (a - 1) * T, lo: (a + 2) * T, hi: (a + 8) * T, gy: h * T, st: 'wait' }); E.zones.push([a, x]); },
     trapdoor() { flat(4); const a = x; const w = ri(2, 3); for (let k = 0; k < w; k++) { for (let y = h; y < R; y++) set(x, y, 16); x++; } E.traps.push({ k: 'trapdoor', x: a * T, w, row: h, st: 'wait' }); flat(4); },
@@ -343,24 +368,54 @@ function genFloor(f) {
   else if (f === 2) order = ['flat', 'walker', 'geyser', 'speed', 'step', 'plane', 'spikes', 'flyer', 'geyser', 'gap', 'crumble'];
   else if (f === 3) order = ['flat', 'flyer', 'geyser', 'ceiling', 'gap', 'walker', 'mover', 'geyser', 'spikes', 'spring', 'hop'];
   else order = null;
-  const pool = [['flat', 3], ['gap', 6], ['step', 4], ['spikes', 5], ['hop', 4], ['spring', 3], ['speed', 3], ['crumble', f > 3 ? 3 : 0], ['mover', f > 4 ? (th.movers ? 6 : 3) : 0], ['cannon', 2], ['plane', f > 4 ? 1.4 : 0], ['ceiling', f > 4 ? 1.8 : 0], ['ice', th.ice ? 5 : 1], ['sticky', th.sticky ? 4 : 0.6], ['walker', 4 + Math.min(3, f / 25)], ['troll', f > 1 ? 5 + Math.min(3, f / 20) : 0], ['flyer', f > 2 ? 3 + Math.min(3, f / 25) : 0]];
   const SYS = [['geyser'], ['bubble'], ['vine'], ['sled'], ['tornado'], ['jelly', 'clouds'], ['conveyor', 'crane'], ['jet'], ['portal', 'lever'], ['rail'], []];
   const ALL = SYS.flat(); const ti = themeIdx(f);
-  const sig = final ? ALL : SYS[ti];
+  const sig = late ? ALL : SYS[ti];
   const older = ALL.filter(s => !sig.includes(s) && SYS.findIndex(a => a.includes(s)) < ti);
   const kIdx = ti === 0 ? f - 1 : f - ti * 10;
   const tl = ELIST[ti] || [];
-  const unlocked = final ? ENGINES.slice() : tl.slice(1, kIdx + 1).filter(e => ENGINES.includes(e));
-  const newest = !final && kIdx >= 1 && ENGINES.includes(tl[kIdx]) ? tl[kIdx] : null;
+  const isEng = e => ENGINES.includes(e);
+  const engPool = late ? ENGINES.slice() : [...new Set(ELIST.slice(0, ti).flat().filter(isEng).concat(tl.slice(1, kIdx + 1).filter(isEng)))];
+  const newest = !final && kIdx >= 1 && isEng(tl[kIdx]) ? tl[kIdx] : null;
   if (order && newest) order.splice(Math.floor(order.length / 2), 0, newest);
   if (newest) { flat(3); SEG[newest](true); }
-  const pick = () => { const tot = pool.reduce((s, p) => s + p[1], 0); let r = rnd() * tot; for (const p of pool) { r -= p[1]; if (r <= 0) return p[0]; } return 'flat'; };
-  let i = 0, bigCount = 0;
-  while (x < len) {
-    let s = order ? order[i] : ((i % 4 === 0 || (final && i % 8 === 2)) && i > 0 && unlocked.length) ? (newest && rnd() < .5 ? newest : unlocked[Math.floor(rnd() * unlocked.length)]) : (f > 1 && i % 4 === 2) ? 'troll' : (i % 2 === 1 && sig.length) ? sig[Math.floor(rnd() * sig.length)] : (older.length && rnd() < (final ? .6 : .3)) ? older[Math.floor(rnd() * older.length)] : pick(); i++;
-    if (order && i > order.length) { order = null; s = pick(); }
-    if (['plane', 'cannon', 'ceiling'].includes(s)) { if (bigCount >= (final ? 6 : 2)) s = 'gap'; else bigCount++; }
+  // difficulty budget: hazard density per 100 columns rises steadily from floor 1 to 99
+  const target = 10 + 34 * D;
+  const x0 = x;
+  const hazard = () => {
+    let sc = 0;
+    const inZone = c => E.zones.some(z => c >= z[0] && c <= z[1]);
+    let cols = 0;
+    for (let c = x0; c < x; c++) { const zc = inZone(c); if (!zc) cols++; let any = zc; for (let y = 0; y < R; y++) { const v = get(c, y); if (v === 2 || v === 3 || v === 17) sc++; else if (v === 18 || v === 19) sc += .4; if (v) any = true; } if (!any) sc += .5; }
+    sc += E.traps.length * 3 + E.foes.length * 2 + E.shooters.length * 3 + E.bars.length * 3 + E.droppers.length * 2 + E.leapers.length * 3 + E.winds.length * 2 + E.vents.length * 1.5 + E.cannons.length;
+    sc += E.movers.filter(m => m.kind === 'sink' || m.kind === 'fall').length * 1.5;
+    return sc / Math.max(8, cols) * 100;
+  };
+  const wpick = list => { const tot = list.reduce((s, p) => s + p[1], 0); let r = rnd() * tot; for (const p of list) { r -= p[1]; if (r <= 0) return p[0]; } return list[0][0]; };
+  const HZ = [['troll', f > 1 ? 3 + 5 * D : 0], ['engine', engPool.length ? 3 + 6 * D : 0], ['gap', 4], ['spikes', 4], ['hop', 3], ['walker', 3], ['flyer', f > 2 ? 3 : 0], ['crumble', f > 3 ? 2 : 0], ['mover', f > 4 ? (th.movers ? 4 : 2) : 0], ['ceiling', f > 4 ? 1.5 : 0], ['plane', f > 4 ? 1 : 0], ['ice', th.ice ? 3 : 0], ['sticky', th.sticky ? 2 : 0]];
+  const CALM = [['flat', 3], ['step', 4], ['spring', 2], ['speed', 2], ['cannon', 1.5]];
+  // last ten floors: a rotating guaranteed mix; floor 99 holds every element, gadget and trap
+  let must = [];
+  if (late) {
+    const TRAPS = ['hammer', 'trapdoor', 'popspike', 'arrow', 'crusher', 'axe'];
+    const rot = (a, k, n) => Array.from({ length: Math.min(n, a.length) }, (_, j) => a[(k + j) % a.length]);
+    if (final) must = ENGINES.concat(ALL, TRAPS, ['cannon', 'plane', 'ceiling']);
+    else { const j = f - 90; must = rot(ENGINES, j * 4, 4 + Math.floor(j / 2)).concat(rot(ALL, j * 3, 2 + Math.floor(j / 3)), rot(TRAPS, j * 2, 2)); }
+    for (let k = must.length - 1; k > 0; k--) { const r = Math.floor(rnd() * (k + 1)); [must[k], must[r]] = [must[r], must[k]]; }
+  }
+  let i = 0, bigCount = 0, acc = .5;
+  const pH = .35 + .65 * D;
+  while ((x < len || must.length) && x < cols - 60) {
+    let s;
+    if (must.length && (final || i % 2 === 0)) s = must.shift();
+    else if (order) { s = order[i]; if (i >= order.length) { order = null; s = 'flat'; } }
+    else if (i % 4 === 1 && sig.length) s = (older.length && rnd() < .3) ? older[Math.floor(rnd() * older.length)] : sig[Math.floor(rnd() * sig.length)];
+    else if ((acc += pH) >= 1) { acc -= 1; s = wpick(HZ); if (s === 'engine') s = newest && rnd() < .4 ? newest : engPool[Math.floor(rnd() * engPool.length)]; }
+    else s = wpick(CALM);
+    i++;
+    if (['plane', 'cannon', 'ceiling'].includes(s)) { if (bigCount >= (late ? 5 : 2)) s = 'gap'; else bigCount++; }
     SEG[s]();
+    if (!order && HZ.some(h => h[0] === s || s === newest || engPool.includes(s)) && rnd() < .9 * D) { const e = wpick([['flyer', 2], ['popspike', 1], ['spikes', 2], ['walker', 1.5]]); SEG[e](); }
   }
   flat(4);
   const door = { x: (x + 1) * T, y: (h - 3) * T };
@@ -441,6 +496,8 @@ const SKIN = {
   rainbow: ['#ff595e', '#ffffff', '#3b2fa0'], final: ['#ffd23f', '#fff3b0', '#6b4a0a'],
 };
 const sk = () => SKIN[L.th.key];
+const dif = () => Math.min(1, (L.f - 1) / 98);
+const togPer = () => 2.0 - .5 * dif();
 const RAINBOW = ['#ff595e', '#ffca3a', '#8ac926', '#1982c4', '#6a4c93'];
 function elemName(th, k) { return (ENAME[th.key] && ENAME[th.key][k]) || ENAME.lava[k] || ENAME.factory[k] || ENAME.space[k] || k; }
 let togState = 0, togT = 0;
@@ -478,13 +535,13 @@ function elemsUpdate(dt) {
   }
   // vents
   for (const v of E.vents) {
-    const c = (tFloor + v.ph) % 2.4; v.st = c < 1.1 ? 0 : c < 1.5 ? 1 : 2;
+    const vp = 2.4 - .5 * dif(), c = (tFloor + v.ph) % vp; v.st = c < vp - 1.3 ? 0 : c < vp - .9 ? 1 : 2;
     if (v.st === 2 && hitP(v.x + 2, v.gy - 56, 12, 56)) die('trap');
     if (v.st === 1 && Math.random() < .4) parts.push({ x: v.x + 4 + Math.random() * 8, y: v.gy - 2, vx: 0, vy: -40, life: .3, max: .3, col: sk()[1], size: 1, g: 0 });
   }
   // toggle blocks swap every 1.6s (never closing on the player)
   togT += dt;
-  if (E.toggles && togT > 1.8) {
+  if (E.toggles && togT > togPer()) {
     const nextSolid = togState ? 18 : 19;
     let blocked = false;
     const x0 = Math.floor(P.x / T), x1 = Math.floor((P.x + P.w) / T), y0 = Math.floor(P.y / T), y1 = Math.floor((P.y + P.h) / T);
@@ -497,11 +554,11 @@ function elemsUpdate(dt) {
 // special movers: sinkers and falling platforms
 function elemMover(m, dt, on) {
   let nx = m.x, ny = m.y;
-  if (m.kind === 'sink') { ny = on ? m.y + 30 * dt : Math.max(m.y0, m.y - 18 * dt); }
+  if (m.kind === 'sink') { ny = on ? m.y + (24 + 20 * dif()) * dt : Math.max(m.y0, m.y - 18 * dt); }
   else if (m.kind === 'lift') { m.t = ((m.t ?? m.ph) + dt) % 5.6; const c = m.t; const k = c < 1.4 ? 0 : c < 2.8 ? (1 - Math.cos((c - 1.4) / 1.4 * Math.PI)) / 2 : c < 4.2 ? 1 : (1 + Math.cos((c - 4.2) / 1.4 * Math.PI)) / 2; ny = m.y0 - k * m.ay; }
   else if (m.kind === 'fall') {
     if (m.st === 'idle' && on) { m.st = 'shake'; m.t = 0; SFX.crumble(); }
-    else if (m.st === 'shake') { m.t += dt; nx = m.x0 + (Math.random() - .5) * 2; if (m.t > .4) { m.st = 'fall'; m.vy = 0; nx = m.x0; } }
+    else if (m.st === 'shake') { m.t += dt; nx = m.x0 + (Math.random() - .5) * 2; if (m.t > .5 - .25 * dif()) { m.st = 'fall'; m.vy = 0; nx = m.x0; } }
     else if (m.st === 'fall') { m.vy += 900 * dt; ny = m.y + m.vy * dt; if (ny > R * T + 40) { m.st = 'gone'; m.t = 0; } }
     else if (m.st === 'gone') { m.t += dt; ny = R * T + 60; if (m.t > 2.6) { m.st = 'idle'; ny = m.y0; } }
   }
@@ -594,7 +651,7 @@ function drawElemMover(m, mx, my, th) {
   if (m.kind === 'lift') { ctx.fillStyle = K; ctx.fillRect(mx - 1, my - 1, m.w + 2, 10); ctx.fillStyle = c2; ctx.fillRect(mx, my, m.w, 8); ctx.fillStyle = c0; ctx.fillRect(mx, my, m.w, 2); ctx.fillStyle = c1; ctx.fillRect(mx + m.w / 2 - 3, my + 3, 6, 3); return; }
 }
 function drawToggle(v, x, y) {
-  const on = SOLID[v] && !(togT > 1.4 && Math.floor(togT * 12) % 2), [c0, c1] = sk(); const col = v === 18 ? (L.th.key === 'rainbow' ? '#ff595e' : c0) : (L.th.key === 'rainbow' ? '#1982c4' : mixc(c0, '#4cc9f0', .6));
+  const on = SOLID[v] && !(togT > togPer() - .4 && Math.floor(togT * 12) % 2), [c0, c1] = sk(); const col = v === 18 ? (L.th.key === 'rainbow' ? '#ff595e' : c0) : (L.th.key === 'rainbow' ? '#1982c4' : mixc(c0, '#4cc9f0', .6));
   if (on) { ctx.fillStyle = '#1a1423'; ctx.fillRect(x, y, T, T); ctx.fillStyle = col; ctx.fillRect(x + 1, y + 1, T - 2, T - 2); ctx.fillStyle = mixc(col, '#ffffff', .5); ctx.fillRect(x + 1, y + 1, T - 2, 2); ctx.fillStyle = mixc(col, '#000000', .3); ctx.fillRect(x + 1, y + T - 3, T - 2, 2); ctx.fillStyle = '#ffffff'; ctx.fillRect(x + 6, y + 6, 4, 4); }
   else { ctx.fillStyle = col; for (let k = 0; k < T; k += 4) { ctx.fillRect(x + k, y, 2, 1); ctx.fillRect(x + k, y + T - 1, 2, 1); ctx.fillRect(x, y + k, 1, 2); ctx.fillRect(x + T - 1, y + k, 1, 2); } }
 }
