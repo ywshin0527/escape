@@ -231,12 +231,14 @@ const SFX = {
   die: () => beep(400, .45, 'sawtooth', .05, -340), cannon: () => { beep(90, .35, 'sawtooth', .08, -40); beep(160, .15, 'square', .05, -100); },
   door: () => [523, 659, 784, 1046].forEach((f, i) => setTimeout(() => beep(f, .1, 'triangle', .05), i * 70)),
   stomp: () => { beep(260, .08, 'square', .06, -160); setTimeout(() => beep(620, .09, 'square', .04, 400), 40); },
+  geyser: () => { beep(90, .4, 'sawtooth', .05, 200); }, bubble: () => beep(500, .15, 'sine', .05, 300), pop: () => beep(900, .06, 'square', .04, -500),
+  grab: () => beep(330, .08, 'square', .05, 120), portal: () => { beep(300, .25, 'sine', .05, 900); }, grind: () => beep(1400, .12, 'triangle', .03, -300), jelly: () => beep(200, .18, 'sine', .07, 500),
   flip: () => beep(700, .18, 'sine', .06, -400), crumble: () => beep(120, .12, 'square', .03, -40), shield: () => beep(1200, .2, 'sine', .05, -600), buy: () => beep(880, .12, 'triangle', .05, 300),
 };
 
 // ------------------------------------------------------------------ level generation
 // tiles: 0 empty, 1 solid, 2 spike up, 3 spike down, 4 spring, 5 speed, 6 sticky, 7 ice, 8 crumble
-const SOLID = [0, 1, 0, 0, 1, 1, 1, 1, 1, 0];
+const SOLID = [0, 1, 0, 0, 1, 1, 1, 1, 1, 0, 1, 0, 1, 1, 0];
 function genFloor(f) {
   const rnd = mulberry(f * 7919 + 13);
   const ri = (a, b) => a + Math.floor(rnd() * (b - a + 1));
@@ -245,7 +247,7 @@ function genFloor(f) {
   const len = final ? 210 : Math.min(150, 70 + f * 0.9 + ri(0, 12));
   const cols = Math.ceil(len) + 40;
   const map = new Uint8Array(cols * R);
-  const E = { gems: [], stars: [], cannons: [], planes: [], orbs: [], movers: [], foes: [] };
+  const E = { gems: [], stars: [], cannons: [], planes: [], orbs: [], movers: [], foes: [], geysers: [], bubbles: [], vines: [], sleds: [], tornados: [], jets: [], portals: [], levers: [], cranes: [], rails: [], zones: [] };
   const set = (x, y, v) => { if (x >= 0 && x < cols && y >= 0 && y < R) map[y * cols + x] = v; };
   const get = (x, y) => (x >= 0 && x < cols && y >= 0 && y < R) ? map[y * cols + x] : 0;
   let x = 0, h = 17;
@@ -265,6 +267,19 @@ function genFloor(f) {
     speed() { flat(2); col(x, h, 5); x++; col(x, h, 5); x++; const w = ri(7, 8); for (let i = 0; i < w; i++) { if (i % 2) gem(x, h - 3); x++; } flat(4); },
     walker() { flat(2); const x0 = x; const w = ri(8, 11); flat(w, { surf: th.ice ? 1 : 'mix' }); for (let i = 2; i < w - 1; i += 3) gem(x0 + i, h - 5); E.foes.push({ type: 'walk', x: (x0 + w - 3) * T, y: h * T - 12, min: (x0 + 1) * T, max: (x0 + w - 1) * T - 14, vx: -(20 + f * .25), dead: false, dt: 0, t: rnd() * 5 }); flat(2); },
     flyer() { flat(2); const x0 = x; const w = ri(7, 9); flat(w); const fx = (x0 + Math.floor(w / 2)) * T; E.foes.push({ type: 'fly', x: fx, y: h * T - 30, x0: fx, y0: h * T - 30, ax: 10 + Math.min(18, f * .2), dead: false, dt: 0, t: rnd() * 6 }); gem(x0 + Math.floor(w / 2), h - 6); flat(2); },
+    geyser() { flat(3); const gx = x; flat(3); E.geysers.push({ x: (gx + 1) * T, y: h * T, w: 2 * T, st: 'idle', t: rnd() * 1.2, hgt: 0 }); for (let k = 0; k < 4; k++) gem(gx + 2, h - 4 - k * 2); E.zones.push([gx - 1, gx + 6]); h = Math.max(6, h - 6); flat(6, { gems: true }); },
+    bubble() { flat(4); const bx = x, h0 = h; E.bubbles.push({ hx: (bx - 2) * T + 8, hy: h0 * T - 22, x: (bx - 2) * T + 8, y: h0 * T - 22, st: 'idle', t: 0 }); const w = ri(11, 14); for (let k = 2; k < w - 1; k += 3) gem(bx + k, h0 - 3 - (k % 2) * 2); x += w; h = Math.max(7, h - ri(1, 3)); E.zones.push([bx - 4, x + 1]); flat(5, { gems: true }); },
+    vine() { flat(3); const vx0 = x; const w = ri(10, 13); const n = w >= 12 ? 2 : 1; const ay = Math.max(2, h - 8); for (let k = 0; k < n; k++) { const ac = vx0 + 2 + k * 6; set(ac, ay - 1, 1); E.vines.push({ ax: ac * T + 8, ay: ay * T, len: (h - 3 - ay) * T, cd: 0, th: 0, w: 0 }); gem(ac + 3, h - 6); } x += w; E.zones.push([vx0 - 2, x + 1]); flat(5, { gems: true }); },
+    sled() { flat(4); const sx = x; const s = { x: (sx - 3) * T + 2, y: h * T, st: 'idle' }; E.sleds.push(s); const end = x + ri(26, 34); while (x < end) { const q = rnd(); if (q < .4) { flat(ri(4, 6), { gems: true }); x += ri(2, 4); } else if (q < .7) { flat(ri(3, 5)); col(x, h); set(x, h - 1, 2); gem(x, h - 4); x++; } else flat(ri(4, 6), { gems: true }); } flat(2); s.end = x * T; E.zones.push([sx - 4, x + 1]); flat(5); },
+    tornado() { flat(3); const tx0 = x; flat(4); E.tornados.push({ x: (tx0 + 2) * T, w: 2 * T, y0: Math.max(0, h - 11) * T, y1: h * T }); for (let k = 0; k < 4; k++) gem(tx0 + 3, h - 3 - k * 2); E.zones.push([tx0 - 1, tx0 + 6]); h = Math.max(5, h - 7); flat(6, { gems: true }); },
+    jelly() { flat(3); const jx = x; x += 2; for (let k = 0; k < 3; k++) { col(x, Math.min(R - 2, h + 3), 10); x++; } x += 1; gem(jx + 4, h - 3); gem(jx + 5, h - 5); E.zones.push([jx - 1, x + 2]); h = Math.max(6, h - 4); flat(5, { gems: true }); },
+    clouds() { flat(3); const c0 = x; const w = ri(11, 14); let cx2 = x + 1, ch = h - 1; while (cx2 < c0 + w - 2) { for (let k = 0; k < 2; k++) set(cx2 + k, ch, 11); gem(cx2, ch - 2); cx2 += 4; ch = Math.max(5, Math.min(h + 1, ch + ri(-2, 1))); } x += w; E.zones.push([c0 - 1, x + 1]); flat(4); },
+    conveyor() { flat(1); const back = rnd() < .35; const w = back ? ri(4, 6) : ri(8, 12); for (let k = 0; k < w; k++) { col(x, h, back ? 13 : 12); if (k % 2) gem(x, h - 2); x++; } if (!back && rnd() < .6) x += ri(2, 3); flat(3); },
+    crane() { flat(5); const c0 = x - 2; const h0 = h; const pit = ri(11, 14); const pf = Math.min(R - 2, h + 3); for (let k = 0; k < pit; k++) { col(x, pf); set(x, pf - 1, 2); x++; } h = h0; flat(7, { gems: true }); E.cranes.push({ x0: c0 * T + 8, x1: (x - 5) * T + 8, cx: c0 * T + 8, cy: h0 * T - 36, st: 'wait', t: 0 }); for (let k = 2; k < pit; k += 3) gem(c0 + 2 + k, h0 - 2); E.zones.push([c0 - 2, x + 1]); },
+    jet() { flat(4); E.jets.push({ x: (x - 2) * T + 3, y: (h - 2) * T, taken: false }); const j0 = x; const w = ri(14, 18); for (let k = 2; k < w - 1; k += 2) gem(j0 + k, h - 4 - Math.round(3 * Math.sin(k / w * Math.PI))); x += w; h = Math.max(6, h - ri(1, 4)); E.zones.push([j0 - 4, x + 1]); flat(5, { gems: true }); },
+    portal() { flat(5); const pA = x - 2; for (let k = 0; k < 2; k++) { for (let y = 0; y < R; y++) set(x, y, 1); x++; } flat(3); const pB = x - 2; flat(4, { gems: true }); E.portals.push({ ax: pA * T + 8, ay: h * T - 14, bx: pB * T + 8, by: h * T - 14 }); E.zones.push([pA - 3, x + 1]); },
+    lever() { flat(4); E.levers.push({ x: (x - 2) * T + 8, y: h * T, on: false }); const l0 = x; const w = ri(11, 14); let gx = x + 1, gh = h - 1; while (gx < l0 + w - 2) { const pw = ri(2, 3); for (let k = 0; k < pw; k++) set(gx + k, gh, 14); gem(gx, gh - 2); gx += pw + 2; gh = Math.max(5, Math.min(h, gh + ri(-2, 1))); } x += w; E.zones.push([l0 - 4, x + 1]); flat(4); },
+    rail() { flat(4); const r0 = x; const pts = [[r0 * T, h * T - 2], [(r0 + 7) * T, (h - 5) * T], [(r0 + 14) * T, (h - 5) * T], [(r0 + 19) * T, (h - 3) * T - 2]]; E.rails.push({ pts, s: 0 }); for (let k = 2; k < 19; k += 3) { const q = [r0 * T + k * T, 0]; const yy = k < 7 ? h * T - 2 - (k / 7) * 5 * T : k < 14 ? (h - 5) * T : (h - 5) * T + (k - 14) / 5 * 2 * T; E.gems.push({ x: q[0], y: yy - 26 }); } x += 19; h = Math.max(6, h - 3); E.zones.push([r0 - 1, x + 1]); flat(5); },
     sticky() { flat(1); for (let i = 0; i < 5; i++) col(x++, h, 6); flat(3, { gems: true }); },
     ice() { for (let i = 0; i < 7; i++) { col(x, h, 7); if (i % 2) gem(x, h - 2); x++; } x += 3; flat(3); },
     crumble() { flat(2); const w = ri(6, 9); for (let i = 0; i < w; i++) { set(x, h, 8); if (i % 2) gem(x, h - 2); x++; } flat(3); },
@@ -302,15 +317,19 @@ function genFloor(f) {
   // start pad
   flat(8);
   let order;
-  if (f === 1) order = ['flat', 'walker', 'gap', 'step', 'spring', 'flat', 'spikes', 'flyer', 'cannon', 'gap', 'hop'];
-  else if (f === 2) order = ['flat', 'walker', 'speed', 'step', 'plane', 'spikes', 'flyer', 'gap', 'crumble'];
-  else if (f === 3) order = ['flat', 'flyer', 'ceiling', 'gap', 'walker', 'mover', 'spikes', 'spring', 'hop'];
+  if (f === 1) order = ['flat', 'walker', 'geyser', 'gap', 'step', 'spring', 'spikes', 'flyer', 'geyser', 'cannon', 'gap', 'hop'];
+  else if (f === 2) order = ['flat', 'walker', 'geyser', 'speed', 'step', 'plane', 'spikes', 'flyer', 'geyser', 'gap', 'crumble'];
+  else if (f === 3) order = ['flat', 'flyer', 'geyser', 'ceiling', 'gap', 'walker', 'mover', 'geyser', 'spikes', 'spring', 'hop'];
   else order = null;
   const pool = [['flat', 3], ['gap', 6], ['step', 4], ['spikes', 5], ['hop', 4], ['spring', 3], ['speed', 3], ['crumble', f > 3 ? 3 : 0], ['mover', f > 4 ? (th.movers ? 6 : 3) : 0], ['cannon', 2], ['plane', f > 4 ? 1.4 : 0], ['ceiling', f > 4 ? 1.8 : 0], ['ice', th.ice ? 5 : 1], ['sticky', th.sticky ? 4 : 0.6], ['walker', 4 + Math.min(3, f / 25)], ['flyer', f > 2 ? 3 + Math.min(3, f / 25) : 0]];
+  const SYS = [['geyser'], ['bubble'], ['vine'], ['sled'], ['tornado'], ['jelly', 'clouds'], ['conveyor', 'crane'], ['jet'], ['portal', 'lever'], ['rail'], []];
+  const ALL = SYS.flat(); const ti = themeIdx(f);
+  const sig = final ? ALL : SYS[ti];
+  const older = ALL.filter(s => !sig.includes(s) && SYS.findIndex(a => a.includes(s)) < ti);
   const pick = () => { const tot = pool.reduce((s, p) => s + p[1], 0); let r = rnd() * tot; for (const p of pool) { r -= p[1]; if (r <= 0) return p[0]; } return 'flat'; };
   let i = 0, bigCount = 0;
   while (x < len) {
-    let s = order ? order[i] : pick(); i++;
+    let s = order ? order[i] : (i % 2 === 1 && sig.length) ? sig[Math.floor(rnd() * sig.length)] : (older.length && rnd() < (final ? .6 : .3)) ? older[Math.floor(rnd() * older.length)] : pick(); i++;
     if (order && i > order.length) { order = null; s = pick(); }
     if (['plane', 'cannon', 'ceiling'].includes(s)) { if (bigCount >= (final ? 6 : 2)) s = 'gap'; else bigCount++; }
     SEG[s]();
@@ -328,6 +347,7 @@ function genFloor(f) {
     for (const c of E.cannons) for (let k = -2; k < 4; k++) banned.add(Math.floor(c.x / T) + k);
     for (const pl of E.planes) for (let k = Math.floor(pl.x / T) - 2; k <= Math.floor(pl.end / T) + 2; k++) banned.add(k);
     for (const o of E.orbs) for (let k = -3; k < 4; k++) banned.add(Math.floor(o.x / T) + k);
+    for (const [a, b] of E.zones) for (let k = a; k <= b; k++) banned.add(k);
     let lx = 12;
     while (lx < doorCol - 6) {
       if (rnd() > .55) { lx += ri(2, 4); continue; }
@@ -357,6 +377,199 @@ function genFloor(f) {
   return { f, th, cols, map, get, set, E, door, sky, startY: 0 };
 }
 
+// ------------------------------------------------------------------ gadgets (theme systems)
+// tiles: 10 jelly, 11 cotton cloud (one-way, vanishes), 12 conveyor right, 13 conveyor left, 14 ghost block (solid while revealed)
+let reveal = 0; const cloudT = new Map();
+const isLedge = v => v === 9 || v === 11;
+function overlapP(x, y, w, h) { return P.x + P.w > x && P.x < x + w && P.y + P.h > y && P.y < y + h; }
+function gadgets(dt) {
+  const E = L.E; const run = P.mode === 'run';
+  // ghost blocks
+  if (reveal > 0) { reveal -= dt; if (reveal <= 0) { SOLID[14] = 0; SFX.flip(); } }
+  // clouds
+  for (const [k, c] of cloudT) {
+    c.t += dt; const [tx, ty] = k.split(',').map(Number);
+    if (!c.gone && c.t > .55) { c.gone = true; c.t = 0; L.set(tx, ty, 0); burst(tx * T + 8, ty * T + 4, ['#ffffff', '#ffd6ea'], 6, 40, 2); }
+    else if (c.gone && c.t > 2.6) { L.set(tx, ty, 11); cloudT.delete(k); }
+  }
+  // geysers
+  for (const g of E.geysers) {
+    g.t += dt;
+    const on = run && P.ground && P.x + P.w > g.x && P.x < g.x + g.w && Math.abs(P.y + P.h - g.y) < 3;
+    if (g.st === 'idle' && (g.t > 1.3 || (on && g.t > .15))) { g.st = 'warn'; g.t = 0; }
+    else if (g.st === 'warn' && g.t > .45) { g.st = 'erupt'; g.t = 0; SFX.geyser(); shake = Math.max(shake, .06); }
+    else if (g.st === 'erupt' && g.t > 1.0) { g.st = 'idle'; g.t = 0; }
+    g.hgt = g.st === 'erupt' ? Math.min(150, g.t * 900) * (g.t > .8 ? (1 - (g.t - .8) * 5) : 1) : g.st === 'warn' ? 6 : 0;
+    if (run && g.st === 'erupt' && overlapP(g.x + 2, g.y - g.hgt, g.w - 4, g.hgt)) { P.vy = Math.min(P.vy, -560); P.ground = false; P.bounced = true; P.launched = false; }
+    if (g.st === 'erupt' && Math.random() < .7) parts.push({ x: g.x + 4 + Math.random() * (g.w - 8), y: g.y - g.hgt, vx: (Math.random() - .5) * 80, vy: -60 - Math.random() * 80, life: .6, max: .6, col: Math.random() < .5 ? '#ffb000' : '#ff5a00', size: 2, g: 500 });
+    if (g.st === 'warn' && Math.random() < .5) parts.push({ x: g.x + 4 + Math.random() * (g.w - 8), y: g.y - 2, vx: 0, vy: -40, life: .3, max: .3, col: '#ffe066', size: 1, g: 0 });
+  }
+  // tornados
+  for (const tw of E.tornados) { tw.t = (tw.t || 0) + dt; if (run && overlapP(tw.x, tw.y0, tw.w, tw.y1 - tw.y0)) { P.vy = Math.max(P.vy - 2500 * dt, -300); P.ground = false; P.bounced = true; } if (Math.random() < .5) parts.push({ x: tw.x + tw.w / 2 + (Math.random() - .5) * 30, y: tw.y1 - Math.random() * (tw.y1 - tw.y0), vx: (Math.random() - .5) * 60, vy: -90, life: .5, max: .5, col: Math.random() < .5 ? '#ffe0a0' : '#d9a54a', size: 1, g: 0 }); }
+  // bubbles
+  for (const b of E.bubbles) {
+    b.t += dt;
+    if (b.st === 'gone' && b.t > 1.5) { b.st = 'idle'; b.x = b.hx; b.y = b.hy; b.t = 0; }
+    if (b.st === 'idle') { b.y = b.hy + Math.sin(b.t * 2.5) * 3; if (run && Math.hypot(P.x + 6 - b.x, P.y + 10 - b.y) < 16) { b.st = 'ride'; b.t = 0; b.vx = Math.max(0, P.vx * .5); b.vy = -30; P.mode = 'bubble'; P.held = b; SFX.bubble(); } }
+  }
+  // vines
+  for (const v of E.vines) { if (v.cd > 0) v.cd -= dt; if (run && v.cd <= 0 && !P.ground) { const ex = v.ax + Math.sin(v.th || 0) * v.len, ey = v.ay + Math.cos(v.th || 0) * v.len; const mx = v.ax + (ex - v.ax) * .45, my = v.ay + (ey - v.ay) * .45; const qx = P.x + 6, qy = P.y + 10; const sx_ = ex - mx, sy_ = ey - my; const k_ = Math.max(0, Math.min(1, ((qx - mx) * sx_ + (qy - my) * sy_) / (sx_ * sx_ + sy_ * sy_))); if (Math.hypot(qx - mx - sx_ * k_, qy - my - sy_ * k_) < 14) { const th0 = Math.atan2(P.x + 6 - v.ax, P.y + 4 - v.ay); v.th = th0; v.w = (P.vx * Math.cos(th0) - P.vy * Math.sin(th0)) / v.len + .6; P.mode = 'swing'; P.held = v; SFX.grab(); } } if (P.held !== v) { v.w = (v.w || 0) * .98 - (v.th || 0) * 6 * dt; v.th = (v.th || 0) + v.w * dt; } }
+  // sleds
+  for (const s of E.sleds) if (s.st === 'idle' && run && P.ground && overlapP(s.x - 2, s.y - 8, 20, 10)) { s.st = 'ride'; P.sled = s; SFX.boost(); toast('썰매 출발!'); }
+  // jetpack pickups
+  for (const j of E.jets) if (!j.taken && run && overlapP(j.x - 2, j.y - 4, 14, 16)) { j.taken = true; P.jet = 3.2; P.jetMax = 3.2; SFX.star(); toast('로켓 배낭! 공중에서 점프 키를 누르고 있어요'); }
+  // portals
+  if (P.portCd > 0) P.portCd -= dt;
+  for (const pt of E.portals) if (run && !(P.portCd > 0) && Math.hypot(P.x + 6 - pt.ax, P.y + 10 - pt.ay) < 13) { burst(pt.ax, pt.ay, ['#c77dff', '#7cf5ff'], 14, 100, 2); P.x = pt.bx - 6; P.y = pt.by - 10; P.portCd = .5; SFX.portal(); burst(pt.bx, pt.by, ['#c77dff', '#7cf5ff'], 14, 100, 2); }
+  // levers
+  for (const lv of E.levers) if (run && overlapP(lv.x - 6, lv.y - 14, 12, 14) && reveal < 5.5) { reveal = 6.5; SOLID[14] = 1; SFX.door(); lv.on = true; toast('숨은 발판이 나타났어요!'); }
+  for (const lv of E.levers) if (reveal <= 0) lv.on = false;
+  // cranes
+  for (const c of E.cranes) {
+    if (c.st === 'wait' && run && overlapP(c.cx - 9, c.cy - 4, 18, 18)) { c.st = 'carry'; c.t = 0; P.mode = 'crane'; P.held = c; SFX.grab(); }
+    else if (c.st === 'back') { c.cx -= 220 * dt; if (c.cx <= c.x0) { c.cx = c.x0; c.st = 'wait'; } }
+  }
+  // rails
+  if (run && P.vy >= 0 && !(P.railCd > 0)) for (const r of E.rails) { const q = railAt(r, P.x + 6); if (q && P.y + P.h >= q.y - 6 && P.y + P.h <= q.y + 10) { P.mode = 'rail'; P.held = r; r.s = q.s; SFX.grind(); break; } }
+  if (P.railCd > 0) P.railCd -= dt;
+}
+function railAt(r, px) { let s = 0; for (let i = 0; i < r.pts.length - 1; i++) { const [x0, y0] = r.pts[i], [x1, y1] = r.pts[i + 1]; const len = Math.hypot(x1 - x0, y1 - y0); if (px >= x0 && px <= x1) { const k = (px - x0) / (x1 - x0); return { y: y0 + (y1 - y0) * k, s: s + len * k }; } s += len; } return null; }
+function railPos(r, s) { for (let i = 0; i < r.pts.length - 1; i++) { const [x0, y0] = r.pts[i], [x1, y1] = r.pts[i + 1]; const len = Math.hypot(x1 - x0, y1 - y0); if (s <= len) { const k = s / len; return { x: x0 + (x1 - x0) * k, y: y0 + (y1 - y0) * k, dx: (x1 - x0) / len, dy: (y1 - y0) / len, end: false }; } s -= len; } const n = r.pts.length; const [x0, y0] = r.pts[n - 2], [x1, y1] = r.pts[n - 1]; const len = Math.hypot(x1 - x0, y1 - y0); return { x: x1, y: y1, dx: (x1 - x0) / len, dy: (y1 - y0) / len, end: true }; }
+function bubbleUpdate(dt) {
+  const b = P.held; b.t += dt;
+  const dir = (input.r ? 1 : 0) - (input.l ? 1 : 0);
+  b.vx += dir * 320 * dt; b.vy += (input.j ? -340 : input.d ? 260 : -15) * dt;
+  b.vx *= 1 - 1.2 * dt; b.vy *= 1 - 1.2 * dt;
+  b.vx = Math.max(-120, Math.min(130, b.vx)); b.vy = Math.max(-110, Math.min(110, b.vy));
+  b.x += b.vx * dt; b.y += b.vy * dt;
+  P.x = b.x - 6; P.y = b.y - 10; P.vx = b.vx; P.vy = b.vy; if (dir) P.face = dir;
+  if (b.t > 5 || boxHit(b.x - 9, b.y - 11, 18, 22) || spikeHit(b.x - 9, b.y - 11, 18, 22) || b.y < 8) popBubble(b);
+}
+function popBubble(b) { b.st = 'gone'; b.t = 0; P.mode = 'run'; P.held = null; P.vy = -150; P.bounced = true; SFX.pop(); burst(b.x, b.y, ['#bfe8ff', '#ffffff'], 14, 90, 2); if (boxHit(P.x, P.y, P.w, P.h)) { P.y -= 4; } }
+function swingUpdate(dt) {
+  const v = P.held; const dir = (input.r ? 1 : 0) - (input.l ? 1 : 0);
+  v.w += (-(950 / v.len) * Math.sin(v.th) + dir * 7) * dt; v.w *= 1 - .15 * dt;
+  v.th += v.w * dt; v.th = Math.max(-1.45, Math.min(1.45, v.th));
+  const px = v.ax + Math.sin(v.th) * v.len, py = v.ay + Math.cos(v.th) * v.len;
+  P.x = px - 6; P.y = py - 4; P.face = v.w >= 0 ? 1 : -1;
+  if (input.jp) { P.mode = 'run'; P.held = null; P.vx = v.len * v.w * Math.cos(v.th); P.vy = -v.len * v.w * Math.sin(v.th) - 170; P.bounced = true; P.launched = Math.abs(P.vx) > 150; v.cd = .4; SFX.jump(); P.ground = false; }
+}
+function craneUpdate(dt) {
+  const c = P.held; c.t += dt; c.cx += 125 * dt;
+  P.x = c.cx - 6; P.y = c.cy + 8; P.vx = 125; P.vy = 0; P.face = 1;
+  if (c.cx >= c.x1 || (input.jp && c.t > .25)) { c.st = 'back'; P.mode = 'run'; P.held = null; P.vx = 110; P.vy = 0; P.ground = false; beep(400, .1, 'square', .04, -200); }
+}
+function railUpdate(dt) {
+  const r = P.held; r.s += 240 * dt; const q = railPos(r, r.s);
+  P.x = q.x - 6; P.y = q.y - P.h; P.vx = q.dx * 240; P.vy = q.dy * 240; P.face = 1;
+  if (Math.random() < .6) parts.push({ x: q.x, y: q.y, vx: -40 - Math.random() * 40, vy: -Math.random() * 60, life: .3, max: .3, col: ['#ff595e', '#ffca3a', '#8ac926', '#1982c4'][Math.random() * 4 | 0], size: 1, g: 300 });
+  if (input.jp) { P.mode = 'run'; P.held = null; P.vx = 200; P.vy = -380; P.bounced = true; P.railCd = .3; SFX.jump(); P.ground = false; }
+  else if (q.end) { P.mode = 'run'; P.held = null; P.vx = Math.max(120, q.dx * 240); P.vy = q.dy * 240; P.railCd = .3; P.ground = false; }
+}
+// --- drawing
+function drawGadgets(cx, cy, th, lights) {
+  const E = L.E; const t = tFloor;
+  for (const g of E.geysers) {
+    const x = Math.round(g.x - cx), y = Math.round(g.y - cy); if (x < -40 || x > VW + 40) continue;
+    ctx.fillStyle = '#1a1423'; ctx.fillRect(x - 2, y - 5, g.w + 4, 5); ctx.fillStyle = '#4a2a22'; ctx.fillRect(x - 1, y - 4, g.w + 2, 4); ctx.fillStyle = '#6e3a2a'; ctx.fillRect(x - 1, y - 4, g.w + 2, 1);
+    ctx.fillStyle = g.st === 'idle' ? '#5a1a0a' : '#ffb000'; ctx.fillRect(x + 6, y - 3, g.w - 12, 2);
+    if (g.hgt > 0) {
+      const H = Math.round(g.hgt); const wob = Math.round(Math.sin(t * 30) * 1);
+      ctx.fillStyle = '#ff5a00'; ctx.fillRect(x + 3 + wob, y - 3 - H, g.w - 6, H);
+      ctx.fillStyle = '#ffb000'; ctx.fillRect(x + 7 - wob, y - 3 - H, g.w - 14, H);
+      ctx.fillStyle = '#fff3b0'; ctx.fillRect(x + 13, y - 3 - H, 4, H);
+      for (let k = 0; k < 4; k++) { ctx.fillStyle = k % 2 ? '#ffb000' : '#ff5a00'; ctx.fillRect(x + (k * 9 + Math.floor(t * 40)) % (g.w), y - 6 - H - (k % 3) * 2, 4, 4); }
+      lights.push({ x: x + g.w / 2, y: y - H / 2, r: 60 + H * .3, i: 1, c: '#ff9a3d', a: .45 });
+    } else lights.push({ x: x + g.w / 2, y: y - 4, r: 22, i: .6, c: '#ff6a1a', a: .3 });
+  }
+  for (const tw of E.tornados) {
+    const x = Math.round(tw.x - cx + tw.w / 2), y0 = Math.round(tw.y0 - cy), y1 = Math.round(tw.y1 - cy); if (x < -60 || x > VW + 60) continue;
+    for (let y = y1; y > y0; y -= 3) { const k = (y1 - y) / (y1 - y0); const w = 8 + k * 36; const off = Math.sin(y * .08 - t * 7) * (4 + k * 6); ctx.globalAlpha = .28; ctx.fillStyle = '#5a3a1a'; ctx.fillRect(Math.round(x - w / 2 + off), y, Math.round(w), 3); ctx.globalAlpha = .85; ctx.fillStyle = (y >> 2) % 2 ? '#8a5a2a' : '#b07a3a'; const ph = (t * 90 + y * 3) % w; ctx.fillRect(Math.round(x - w / 2 + off), y, Math.round(ph), 2); ctx.fillStyle = '#ffffff'; ctx.fillRect(Math.round(x - w / 2 + off + ph), y, 3, 1); }
+    ctx.globalAlpha = 1;
+  }
+  for (const v of E.vines) {
+    const ax = Math.round(v.ax - cx), ay = Math.round(v.ay - cy); if (ax < -120 || ax > VW + 120) continue;
+    const ex = ax + Math.sin(v.th || 0) * v.len, ey = ay + Math.cos(v.th || 0) * v.len;
+    for (let k = 0; k <= 24; k++) { const px = ax + (ex - ax) * k / 24, py = ay + (ey - ay) * k / 24; ctx.fillStyle = '#2e4a14'; ctx.fillRect(Math.round(px) - 1, Math.round(py), 3, 4); ctx.fillStyle = '#6aa02a'; ctx.fillRect(Math.round(px), Math.round(py), 1, 4); if (k % 5 === 2) { ctx.fillStyle = '#9be07a'; ctx.fillRect(Math.round(px) + (k % 10 ? 2 : -4), Math.round(py), 3, 2); } }
+    if (P.held !== v) { ctx.fillStyle = '#1a1423'; ctx.fillRect(Math.round(ex) - 4, Math.round(ey), 9, 6); ctx.fillStyle = '#9be07a'; ctx.fillRect(Math.round(ex) - 3, Math.round(ey) + 1, 7, 4); ctx.fillStyle = '#1a1423'; ctx.fillRect(Math.round(ex) - 1, Math.round(ey) + 2, 3, 2); }
+  }
+  for (const s of E.sleds) {
+    if (s.st === 'ride') continue;
+    const x = Math.round((s.st === 'done' ? s.end : s.x) - cx), y = Math.round(s.y - cy);
+    drawSled(x, y);
+    if (s.st === 'idle') { ctx.fillStyle = '#1a1423'; ctx.fillRect(Math.round(s.end - cx), y - 26, 2, 26); ctx.fillStyle = '#ff595e'; ctx.fillRect(Math.round(s.end - cx) + 2, y - 26, 10, 7); ctx.fillStyle = '#ffffff'; ctx.fillRect(Math.round(s.end - cx) + 4, y - 24, 3, 3); }
+  }
+  for (const j of E.jets) if (!j.taken) { const x = Math.round(j.x - cx), y = Math.round(j.y - cy + Math.sin(t * 4) * 2); drawJet(x, y, false); lights.push({ x: x + 5, y: y + 6, r: 26, i: .8, c: '#7cf5ff', a: .35 }); }
+  for (const pt of E.portals) for (const [px, py, col] of [[pt.ax, pt.ay, '#c77dff'], [pt.bx, pt.by, '#7cf5ff']]) {
+    const x = Math.round(px - cx), y = Math.round(py - cy); if (x < -30 || x > VW + 30) continue;
+    for (let k = 3; k >= 0; k--) { ctx.fillStyle = k === 0 ? '#0b0712' : k % 2 ? col : mixc(col, '#ffffff', .4); const rx = 7 + k * 2 + (k === 3 ? Math.round(Math.sin(t * 6)) : 0), ry = 12 + k * 2; ctx.beginPath(); ctx.ellipse(x, y, rx, ry, 0, 0, 7); ctx.fill(); }
+    ctx.fillStyle = '#0b0712'; ctx.beginPath(); ctx.ellipse(x, y, 6, 11, 0, 0, 7); ctx.fill();
+    for (let k = 0; k < 5; k++) { const a = t * 3 + k * 1.25; ctx.fillStyle = col; ctx.fillRect(Math.round(x + Math.cos(a) * 4), Math.round(y + Math.sin(a) * 8), 1, 1); }
+    lights.push({ x, y, r: 46, i: 1, c: col, a: .4 });
+  }
+  for (const lv of E.levers) {
+    const x = Math.round(lv.x - cx), y = Math.round(lv.y - cy);
+    ctx.fillStyle = '#1a1423'; ctx.fillRect(x - 6, y - 5, 12, 5); ctx.fillStyle = '#6b5a8a'; ctx.fillRect(x - 5, y - 4, 10, 3);
+    const tilt = lv.on ? 1 : -1; for (let k = 0; k < 9; k++) { ctx.fillStyle = '#c8c8d8'; ctx.fillRect(x + Math.round(tilt * k * .5), y - 5 - k, 2, 1); } ctx.fillStyle = lv.on ? '#7cf5ff' : '#ff4d8f'; ctx.fillRect(x + tilt * 4 - 2, y - 17, 5, 4);
+    lights.push({ x, y: y - 14, r: lv.on ? 50 : 26, i: 1, c: lv.on ? '#7cf5ff' : '#ff4d8f', a: .4 });
+  }
+  for (const c of E.cranes) {
+    const x0 = Math.round(c.x0 - cx) - 14, x1 = Math.round(c.x1 - cx) + 14, ry = Math.round(c.cy - 40 - cy);
+    if (x1 < -20 || x0 > VW + 20) continue;
+    ctx.fillStyle = '#1a1d22'; ctx.fillRect(x0, ry - 2, x1 - x0, 7); ctx.fillStyle = '#6b7280'; ctx.fillRect(x0, ry - 1, x1 - x0, 4); ctx.fillStyle = '#ffcc33'; for (let k = x0; k < x1; k += 10) ctx.fillRect(k, ry, 5, 2);
+    for (const px of [x0 + 2, x1 - 6]) { ctx.fillStyle = '#1a1d22'; ctx.fillRect(px, -10, 4, ry + 10); ctx.fillStyle = '#4b525e'; ctx.fillRect(px + 1, -10, 2, ry + 10); }
+    const kx = Math.round(c.cx - cx), ky = Math.round(c.cy - cy);
+    ctx.fillStyle = '#1a1d22'; ctx.fillRect(kx - 6, ry - 4, 12, 8); ctx.fillStyle = '#ffcc33'; ctx.fillRect(kx - 5, ry - 3, 10, 3);
+    ctx.fillStyle = '#c9d1da'; ctx.fillRect(kx, ry + 4, 1, ky - ry - 4);
+    const open = c.st === 'carry' ? 0 : 2;
+    ctx.fillStyle = '#1a1d22'; ctx.fillRect(kx - 5, ky - 2, 11, 4); ctx.fillRect(kx - 6 - open, ky, 3, 10); ctx.fillRect(kx + 4 + open, ky, 3, 10); ctx.fillRect(kx - 5 - open, ky + 9, 3, 2); ctx.fillRect(kx + 3 + open, ky + 9, 3, 2);
+    ctx.fillStyle = '#9aa5b1'; ctx.fillRect(kx - 4, ky - 1, 9, 2); ctx.fillRect(kx - 5 - open, ky + 1, 1, 8); ctx.fillRect(kx + 5 + open, ky + 1, 1, 8);
+    if (c.st === 'wait') { ctx.fillStyle = Math.floor(t * 4) % 2 ? '#ffcc33' : '#ff4d4d'; ctx.fillRect(kx - 1, ky - 6, 3, 2); }
+  }
+  for (const r of E.rails) {
+    const cols = ['#ff595e', '#ffca3a', '#8ac926', '#1982c4', '#6a4c93'];
+    for (let i = 0; i < r.pts.length - 1; i++) { const [x0, y0] = r.pts[i], [x1, y1] = r.pts[i + 1]; const n = Math.ceil(Math.hypot(x1 - x0, y1 - y0) / 2); for (let k = 0; k <= n; k++) { const px = Math.round(x0 + (x1 - x0) * k / n - cx), py = Math.round(y0 + (y1 - y0) * k / n - cy); if (px < -4 || px > VW + 4) continue; ctx.fillStyle = '#1a1423'; ctx.fillRect(px, py - 1, 2, 7); cols.forEach((c, j) => { if (j < 4) { ctx.fillStyle = c; ctx.fillRect(px, py + j, 2, 1); } }); if (k % 16 === 0) { ctx.fillStyle = 'rgba(255,255,255,.6)'; ctx.fillRect(px, py + 5, 1, 10); } } }
+  }
+  if (P.jet > 0 && P.mode === 'run') { const px = Math.round(P.x - cx), py = Math.round(P.y - cy); const w = 16; ctx.fillStyle = '#1a1423'; ctx.fillRect(px - 2, py - 8, w, 4); ctx.fillStyle = '#7cf5ff'; ctx.fillRect(px - 1, py - 7, Math.round((w - 2) * P.jet / (P.jetMax || 3.2)), 2); }
+}
+function drawSled(x, y) { ctx.fillStyle = '#1a1423'; ctx.fillRect(x - 2, y - 7, 20, 5); ctx.fillRect(x - 3, y - 2, 22, 2); ctx.fillStyle = '#c0392b'; ctx.fillRect(x - 1, y - 6, 18, 3); ctx.fillStyle = '#ff7a6b'; ctx.fillRect(x - 1, y - 6, 18, 1); ctx.fillStyle = '#d6dde6'; ctx.fillRect(x - 2, y - 2, 20, 1); ctx.fillRect(x + 18, y - 4, 1, 2); }
+function drawJet(x, y, flame) { ctx.fillStyle = '#1a1423'; ctx.fillRect(x - 1, y - 1, 12, 14); ctx.fillStyle = '#9aa5b1'; ctx.fillRect(x, y, 4, 12); ctx.fillRect(x + 6, y, 4, 12); ctx.fillStyle = '#ff4d4d'; ctx.fillRect(x, y, 4, 3); ctx.fillRect(x + 6, y, 4, 3); ctx.fillStyle = '#ffffff'; ctx.fillRect(x + 1, y + 4, 1, 5); ctx.fillRect(x + 7, y + 4, 1, 5); if (flame) { const f = Math.random() * 4 | 0; ctx.fillStyle = '#ffb000'; ctx.fillRect(x, y + 12, 4, 4 + f); ctx.fillRect(x + 6, y + 12, 4, 4 + f); ctx.fillStyle = '#fff3b0'; ctx.fillRect(x + 1, y + 12, 2, 2 + f); ctx.fillRect(x + 7, y + 12, 2, 2 + f); } }
+function drawGadgetsFront(cx, cy, lights) {
+  if (P.mode === 'bubble' || L.E.bubbles.some(b => b.st === 'idle')) for (const b of L.E.bubbles) {
+    if (b.st === 'gone') continue;
+    const x = Math.round(b.x - cx), y = Math.round(b.y - cy); if (x < -20 || x > VW + 20) continue;
+    const wob = b.st === 'ride' && b.t > 3.8 ? Math.sin(b.t * 40) * 1.5 : Math.sin(tFloor * 4) * .8;
+    ctx.globalAlpha = .18; ctx.fillStyle = '#bfe8ff'; ctx.beginPath(); ctx.ellipse(x, y, 15 + wob, 15 - wob, 0, 0, 7); ctx.fill(); ctx.globalAlpha = .9;
+    ctx.strokeStyle = '#e8fbff'; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.ellipse(x, y, 15 + wob, 15 - wob, 0, 0, 7); ctx.stroke(); ctx.globalAlpha = 1;
+    ctx.fillStyle = '#ffffff'; ctx.fillRect(x - 8, y - 9, 4, 2); ctx.fillRect(x - 10, y - 6, 2, 3);
+    lights.push({ x, y, r: 34, i: .7, c: '#8ff0ff', a: .25 });
+  }
+  if (P.jet > 0 && P.mode === 'run') { const px = Math.round(P.x - cx), py = Math.round(P.y - cy); ctx.save(); ctx.translate(px + 6, 0); ctx.scale(P.face, 1); drawJet(-13, py + 4, P.thrust); ctx.restore(); if (P.thrust) lights.push({ x: px + 6 - P.face * 8, y: py + 20, r: 30, i: .8, c: '#ffb000', a: .4 }); }
+  if (P.sled) drawSled(Math.round(P.x - cx) - 4, Math.round(P.y + P.h - cy) + 1);
+}
+function drawSpecialTile(v, tx, ty, x, y, th) {
+  const t = tFloor;
+  if (v === 10) { // jelly
+    const sq = Math.round(Math.max(0, Math.sin(t * 9 + tx)) * 1);
+    ctx.fillStyle = '#1a1423'; ctx.fillRect(x, y - 1 + sq, T, T + 1 - sq);
+    ctx.fillStyle = '#2fd17a'; ctx.fillRect(x + 1, y + sq, T - 2, T - sq); ctx.fillStyle = '#7dffb6'; ctx.fillRect(x + 1, y + sq, T - 2, 3); ctx.fillStyle = '#ffffff'; ctx.fillRect(x + 3, y + 1 + sq, 3, 1); ctx.fillStyle = '#1e9e5a'; ctx.fillRect(x + 1, y + T - 3, T - 2, 3); ctx.fillStyle = '#1e9e5a'; ctx.fillRect(x + 6, y + 7, 2, 2); ctx.fillRect(x + 11, y + 9, 2, 2); return true; }
+  if (v === 11) { // cotton cloud
+    const c = cloudT.get(tx + ',' + ty); const shiver = c ? Math.round((Math.random() - .5) * 2) : 0;
+    ctx.fillStyle = '#1a1423'; ctx.fillRect(x + shiver, y, T, 8); ctx.fillRect(x + 2 + shiver, y - 3, 6, 4); ctx.fillRect(x + 8 + shiver, y - 2, 6, 3);
+    ctx.fillStyle = c ? '#ffd6ea' : '#ffffff'; ctx.fillRect(x + 1 + shiver, y + 1, T - 2, 6); ctx.fillRect(x + 3 + shiver, y - 2, 4, 3); ctx.fillRect(x + 9 + shiver, y - 1, 4, 2);
+    ctx.fillStyle = '#ffc2e0'; ctx.fillRect(x + 1 + shiver, y + 5, T - 2, 2); return true; }
+  if (v === 12 || v === 13) { // conveyor top
+    const d = v === 12 ? 1 : -1; ctx.fillStyle = '#1a1d22'; ctx.fillRect(x, y, T, 5); ctx.fillStyle = '#3a3f4b'; ctx.fillRect(x, y + 1, T, 3);
+    const o = ((Math.floor(t * 30 * d) % 8) + 8) % 8; ctx.fillStyle = d > 0 ? '#ffcc33' : '#ff6b4d';
+    for (let k = -8; k < T + 8; k += 8) { const ax = x + k + o; for (let j = 0; j < 2; j++) { const px = d > 0 ? ax + j : ax + 1 - j; if (px >= x && px < x + T) { ctx.fillRect(px, y + 1 + j, 1, 1); ctx.fillRect(px, y + 3 - j, 1, 1); } } }
+    return false; }
+  if (v === 14) { // ghost block
+    if (SOLID[14]) { const blink = reveal < 1.5 && Math.floor(t * 10) % 2; ctx.globalAlpha = blink ? .5 : 1; ctx.fillStyle = '#1a1423'; ctx.fillRect(x, y, T, T); ctx.fillStyle = '#7a4fd0'; ctx.fillRect(x + 1, y + 1, T - 2, T - 2); ctx.fillStyle = '#c8a0ff'; ctx.fillRect(x + 1, y + 1, T - 2, 2); ctx.fillStyle = '#7cf5ff'; ctx.fillRect(x + 6, y + 6, 4, 4); ctx.globalAlpha = 1; }
+    else { ctx.fillStyle = 'rgba(200,160,255,.35)'; for (let k = 0; k < T; k += 3) { ctx.fillRect(x + k, y, 1, 1); ctx.fillRect(x + k, y + T - 1, 1, 1); ctx.fillRect(x, y + k, 1, 1); ctx.fillRect(x + T - 1, y + k, 1, 1); } }
+    return true; }
+  return false;
+}
+
 // ------------------------------------------------------------------ state
 let L = null;           // level
 let P = null;           // player
@@ -380,6 +593,7 @@ function stats() {
   return { run: 110 * (1 + .07 * u.speed), jump: 354 * (1 + .05 * u.jump), dbl: u.dbl > 0, magnet: [0, 34, 56, 80][u.magnet], slow: 1 - .08 * u.slow, grav: th.lowg ? 780 : 950 };
 }
 function startFloor(f) {
+  SOLID[14] = 0; reveal = 0; cloudT.clear();
   L = genFloor(f);
   const st = stats();
   P = { x: 2 * T, y: 0, w: 12, h: 20, vx: 0, vy: 0, g: 1, ground: false, face: 1, coyote: 0, buf: 0, jumps: 0, mode: 'run', boost: 0, launched: false, shield: S.up.shield, inv: 0, sq: 0, gtile: 0, t: 0, held: null };
@@ -419,7 +633,7 @@ function die(reason) {
   if ((reason === 'spike' || reason === 'enemy') && P.shield > 0 && P.inv <= 0) { P.shield--; P.inv = 1.2; SFX.shield(); P.vy = -300 * P.g; toast('방패가 막아줬어요!'); updateHud(true); return; }
   if (P.inv > 0 && (reason === 'spike' || reason === 'enemy')) return;
   combo = { n: 0, t: 0 };
-  P.mode = 'dead'; P.deadT = 0; S.deaths++; save(); SFX.die(); shake = .35; flash = .25; slow = .45;
+  P.why = reason; P.mode = 'dead'; P.deadT = 0; S.deaths++; save(); SFX.die(); shake = .35; flash = .25; slow = .45;
   const av = avByKey[S.eq.av]; burst(P.x + 6, P.y + 10, av.pal.slice(0, 5), 26, 170, 3);
 }
 let slow = 0;
@@ -449,7 +663,12 @@ function update(dt) {
 
   if (P.mode === 'cannon') { cannonUpdate(dt); }
   else if (P.mode === 'plane') { planeUpdate(dt, st); }
+  else if (P.mode === 'bubble') bubbleUpdate(dt);
+  else if (P.mode === 'swing') swingUpdate(dt);
+  else if (P.mode === 'crane') craneUpdate(dt);
+  else if (P.mode === 'rail') railUpdate(dt);
   else runUpdate(dt, st);
+  if (P.mode !== 'dead' && P.mode !== 'exit') gadgets(dt);
 
   // collectibles
   const cx = P.x + P.w / 2, cy = P.y + P.h / 2;
@@ -490,7 +709,7 @@ function update(dt) {
     else if (P.mode === 'run' && spikeHit(P.x + 1, P.y + 2, P.w - 2, P.h - 3)) die('spike');
   }
   if (P.mode === 'run' && P.x < wallX) { P.x = wallX; if (boxHit(P.x, P.y, P.w, P.h)) die('wall'); }
-  if (P.mode === 'plane' && P.x < wallX) die('wall');
+  if (P.mode !== 'run' && P.mode !== 'dead' && P.mode !== 'exit' && P.mode !== 'cannon' && P.x < wallX) { if (P.mode === 'bubble') popBubble(P.held); die('wall'); }
   // door
   if (P.mode === 'run' && P.x + P.w > L.door.x + 6 && P.x < L.door.x + 26 && P.y + P.h > L.door.y && P.y < L.door.y + 48) { P.mode = 'exit'; P.exitT = 0; SFX.door(); }
   // trail
@@ -510,10 +729,11 @@ function runUpdate(dt, st) {
   P.gtile = ft;
   const ice = ft === 7, sticky = ft === 6;
   let max = st.run * (sticky ? .45 : 1);
-  const dir = (input.r ? 1 : 0) - (input.l ? 1 : 0);
+  let dir = (input.r ? 1 : 0) - (input.l ? 1 : 0);
+  if (P.sled) { dir = 1; max = 250; }
   if (dir) P.face = dir;
-  const acc = ice ? 300 : P.ground ? 560 : 420;
-  const fric = ice ? 90 : P.ground ? 900 : 220;
+  const acc = P.sled ? 900 : ice ? 300 : P.ground ? 600 : 460;
+  const fric = ice ? 200 : P.ground ? 1700 : 820;
   if (P.boost > 0) { P.boost -= dt; max = Math.max(max, 230); }
   if (P.launched) {
     P.vx += dir * 300 * dt;
@@ -533,9 +753,14 @@ function runUpdate(dt, st) {
   }
   if (!input.j && P.vy * g < -135 && !P.launched && !P.bounced) P.vy = -135 * g;
   P.vy += st.grav * g * dt; if (P.vy * g > 480) P.vy = 480 * g;
+  P.thrust = false;
+  if (P.jet > 0 && !P.ground && input.j && g > 0 && P.coyote <= 0) { P.vy = Math.max(P.vy - 1750 * dt, -190); P.jet -= dt; P.thrust = true; P.bounced = true; if (Math.random() < .7) parts.push({ x: P.x + 6 - P.face * 8, y: P.y + 20, vx: (Math.random() - .5) * 30, vy: 120, life: .3, max: .3, col: Math.random() < .5 ? '#ffb000' : '#ff5a00', size: 2, g: 0 }); }
+  if (P.sled && P.x > P.sled.end) { P.sled.st = 'done'; P.sled = null; }
   // move X
-  P.x += P.vx * dt;
+  const carry = P.ground ? (ft === 12 ? 80 : ft === 13 ? -45 : 0) : 0;
+  P.x += (P.vx + carry) * dt;
   if (boxHit(P.x, P.y, P.w, P.h)) {
+    if (P.sled && P.vx > 0) { P.sled.st = 'done'; P.sled.end = P.x; P.sled = null; }
     if (P.vx > 0) P.x = Math.floor((P.x + P.w) / T) * T - P.w - .01; else if (P.vx < 0) P.x = (Math.floor(P.x / T) + 1) * T + .01;
     P.vx = 0; if (P.launched) P.launched = false;
   }
@@ -555,9 +780,9 @@ function runUpdate(dt, st) {
   if (P.drop > 0) P.drop -= dt;
   if (g > 0 && P.vy >= 0 && !P.ground && !(P.drop > 0)) {
     const ty = Math.floor((P.y + P.h) / T);
-    if (prevBottom <= ty * T + 1 && (L.get(Math.floor((P.x + 1) / T), ty) === 9 || L.get(Math.floor((P.x + P.w - 1) / T), ty) === 9)) { P.y = ty * T - P.h - .01; P.vy = 0; P.ground = true; P.launched = false; P.bounced = false; }
+    if (prevBottom <= ty * T + 1 && (isLedge(L.get(Math.floor((P.x + 1) / T), ty)) || isLedge(L.get(Math.floor((P.x + P.w - 1) / T), ty)))) { P.y = ty * T - P.h - .01; P.vy = 0; P.ground = true; P.launched = false; P.bounced = false; }
   }
-  if (P.ground && input.d && g > 0) { const ty = Math.floor((P.y + P.h + 1) / T); if (L.get(Math.floor((P.x + 1) / T), ty) === 9 || L.get(Math.floor((P.x + P.w - 1) / T), ty) === 9) { P.drop = .22; P.ground = false; P.y += 2; } }
+  if (P.ground && input.d && g > 0) { const ty = Math.floor((P.y + P.h + 1) / T); if (isLedge(L.get(Math.floor((P.x + 1) / T), ty)) || isLedge(L.get(Math.floor((P.x + P.w - 1) / T), ty))) { P.drop = .22; P.ground = false; P.y += 2; } }
   // moving platforms (one-way, normal gravity only)
   if (g > 0 && P.vy >= 0) for (const m of L.E.movers) {
     if (P.x + P.w > m.x && P.x < m.x + m.w && prevBottom <= m.y + 3 + Math.max(0, m.dy) && P.y + P.h >= m.y) { P.y = m.y - P.h - .01; P.vy = 0; P.ground = true; P.launched = false; P.x += m.dx; if (boxHit(P.x, P.y, P.w, P.h)) P.x -= m.dx; }
@@ -569,6 +794,8 @@ function runUpdate(dt, st) {
     const keys = [P.x + 2, P.x + P.w / 2, P.x + P.w - 2];
     const tt = keys.map(kx => tileAt(kx, fy2));
     if (tt.includes(4) && g > 0) { P.vy = -527 * (1 + .03 * S.up.jump); P.ground = false; P.bounced = true; SFX.spring(); P.sq = .2; burst(P.x + 6, P.y + P.h, ['#ff4d4d', '#ffd23f'], 8, 80, 2); }
+    if (tt.includes(10) && g > 0) { P.vy = -Math.max(580, Math.abs(prevVy) * .95) * (input.j ? 1.12 : 1); P.ground = false; P.bounced = true; P.sq = .25; SFX.jelly(); burst(P.x + 6, P.y + P.h, ['#7dffb6', '#ffffff'], 8, 70, 2); }
+    keys.forEach((kx, i) => { if (tt[i] === 11) { const k = Math.floor(kx / T) + ',' + Math.floor(fy2 / T); if (!cloudT.has(k)) cloudT.set(k, { t: 0, gone: false }); } });
     if (tt.includes(5)) { if (P.boost <= 0) SFX.boost(); P.boost = .9; P.vx = Math.max(P.vx, 230); }
     keys.forEach((kx, i) => { if (tt[i] === 8) { const k = Math.floor(kx / T) + ',' + Math.floor(fy2 / T); if (!crumbleT.has(k)) { crumbleT.set(k, 0); SFX.crumble(); } } });
   }
@@ -678,6 +905,7 @@ function draw() {
   for (const g of L.E.gems) if (!g.taken) { drawMap(GEM, GEMP, g.x - cx, g.y - cy + bob, false); if (hash(g.x | 0, Math.floor(tFloor * 4)) > .9) { ctx.fillStyle = '#ffffff'; ctx.fillRect(Math.round(g.x - cx + 5), Math.round(g.y - cy + bob - 2), 1, 3); ctx.fillRect(Math.round(g.x - cx + 4), Math.round(g.y - cy + bob - 1), 3, 1); } }
   for (const q of pops) { q.t += 1 / 60; ctx.globalAlpha = Math.max(0, 1 - q.t * 2); ctx.fillStyle = '#ffffff'; const yy = Math.round(q.y - cy - q.t * 30); ctx.fillRect(Math.round(q.x - cx), yy, 3, 1); ctx.fillRect(Math.round(q.x - cx + 1), yy - 1, 1, 3); ctx.fillRect(Math.round(q.x - cx + 5), yy - 1, 1, 3); } ctx.globalAlpha = 1; pops = pops.filter(q => q.t < .5);
   for (const s of L.E.stars) if (!s.taken) { ctx.globalAlpha = .35 + .2 * Math.sin(tFloor * 6); ctx.fillStyle = '#ffd23f'; ctx.fillRect(s.x - cx - 2, s.y - cy - 2 + bob, 11, 11); ctx.globalAlpha = 1; drawMap(STAR, STARP, s.x - cx, s.y - cy + bob, false); }
+  drawGadgets(cx, cy, th, lights);
   for (const e of L.E.foes) drawFoe(e, cx, cy, th);
   for (const o of L.E.orbs) drawOrb(o.x - cx, o.y - cy, o.dir);
   for (const c of L.E.cannons) drawCannon(c.x - cx, c.y - cy, c);
@@ -685,6 +913,7 @@ function draw() {
   if (P.mode === 'run' && (P.boost > 0 || P.launched) || P.mode === 'plane') { ctx.fillStyle = 'rgba(255,255,255,.55)'; for (let i = 0; i < 4; i++) { const ly = Math.round(P.y - cy + 2 + hash(i, Math.floor(tFloor * 20)) * 18); const lx = Math.round(P.x - cx - 14 - hash(i + 7, Math.floor(tFloor * 20)) * 30); ctx.fillRect(lx, ly, 10 + i * 3, 1); } }
   // player
   if (P.mode !== 'dead') drawPlayer(cx, cy);
+  drawGadgetsFront(cx, cy, lights);
   for (const pl of L.E.planes) if (pl.state !== 'gone' && pl.state !== 'crash') drawPlane(pl.x - cx, pl.y - cy, pl);
   // rainbow trail
   if (rainbow.length > 1) { const cols = trailByKey.rainbow.cols; cols.forEach((c, i) => { ctx.fillStyle = c; for (const r of rainbow) ctx.fillRect(Math.round(r.x - cx) - 2, Math.round(r.y - cy) - 5 + i * 2, 3, 2); }); }
@@ -974,6 +1203,7 @@ function drawTile(tx, ty, v, x, y, th) {
     return;
   }
   if (v === 9) { drawLedge(tx, ty, x, y, th); return; }
+  if (v >= 10 && v !== 12 && v !== 13) { drawSpecialTile(v, tx, ty, x, y, th); return; }
   if (v === 8) { const k = tx + ',' + ty; const jit = crumbleT.has(k) ? Math.round((Math.random() - .5) * 2) : 0; ctx.fillStyle = '#1a1423'; ctx.fillRect(x + jit, y, T, 8); ctx.fillStyle = '#b08850'; ctx.fillRect(x + 1 + jit, y + 1, T - 2, 5); ctx.fillStyle = '#e0bc80'; ctx.fillRect(x + 1 + jit, y + 1, T - 2, 1); ctx.fillStyle = '#7a5a30'; ctx.fillRect(x + 1 + jit, y + 5, T - 2, 1); ctx.fillStyle = '#1a1423'; ctx.fillRect(x + 5 + jit, y + 2, 1, 3); ctx.fillRect(x + 6 + jit, y + 4, 2, 1); ctx.fillRect(x + 11 + jit, y + 1, 1, 3); return; }
   const above = L.get(tx, ty - 1), below = L.get(tx, ty + 1);
   const open = !SOLID[above];
@@ -1009,6 +1239,7 @@ function drawTile(tx, ty, v, x, y, th) {
   } else if (v === 6) { // sticky
     ctx.fillStyle = '#d6337a'; ctx.fillRect(x, y, T, 5); ctx.fillStyle = '#ff5fa2'; ctx.fillRect(x, y, T, 4); ctx.fillStyle = '#ffb3d6'; ctx.fillRect(x + 2, y, 5, 1);
     const dl = (Math.sin(tFloor * 2 + tx) + 1) * 2 | 0; ctx.fillStyle = '#ff5fa2'; ctx.fillRect(x + 4, y + 4, 2, 2 + dl); ctx.fillRect(x + 11, y + 4, 2, 2);
+  } else if (v === 12 || v === 13) { drawSpecialTile(v, tx, ty, x, y, th);
   } else if (v === 7) { // ice
     ctx.fillStyle = '#7cc8ea'; ctx.fillRect(x, y, T, 5); ctx.fillStyle = '#bfefff'; ctx.fillRect(x, y, T, 4); ctx.fillStyle = '#ffffff';
     const gl = (tx * 5 + Math.floor(tFloor * 6)) % 24; if (gl < 14) ctx.fillRect(x + gl, y + 1, 3, 1); ctx.fillRect(x + 1, y, 2, 1);
