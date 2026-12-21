@@ -409,7 +409,7 @@ function genFloorSeed(f, variant) {
     let s;
     if (must.length && (final || i % 2 === 0)) s = must.shift();
     else if (order) { s = order[i]; if (i >= order.length) { order = null; s = 'flat'; } }
-    else if (i % 4 === 1 && sig.length) s = (older.length && rnd() < .3) ? older[Math.floor(rnd() * older.length)] : sig[Math.floor(rnd() * sig.length)];
+    else if (i % 4 === 1 && sig.length) { const own = SYS[ti].length ? SYS[ti] : sig; s = i === 1 ? own[Math.floor(rnd() * own.length)] : (older.length && rnd() < .3) ? older[Math.floor(rnd() * older.length)] : sig[Math.floor(rnd() * sig.length)]; }
     else if ((acc += pH) >= 1) { acc -= 1; s = wpick(HZ); if (s === 'engine') s = newest && rnd() < .4 ? newest : engPool[Math.floor(rnd() * engPool.length)]; }
     else s = wpick(CALM);
     i++;
