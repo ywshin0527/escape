@@ -659,7 +659,7 @@ function addScore(pts, x, y, chain = true) {
 
 function stats() {
   const u = S.up; const th = L ? L.th : THEMES[0];
-  return { run: 110 * (1 + .07 * u.speed), jump: 354 * (1 + .05 * u.jump), dbl: u.dbl > 0, magnet: [0, 34, 56, 80][u.magnet], slow: 1 - .08 * u.slow, grav: th.lowg ? 780 : 950 };
+  return { run: 125 * (1 + .07 * u.speed), jump: 354 * (1 + .05 * u.jump), dbl: u.dbl > 0, magnet: [0, 34, 56, 80][u.magnet], slow: 1 - .08 * u.slow, grav: th.lowg ? 780 : 950 };
 }
 function startFloor(f) {
   SOLID[14] = 0; reveal = 0; cloudT.clear();
