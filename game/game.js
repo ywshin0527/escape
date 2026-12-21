@@ -1484,6 +1484,7 @@ function refreshMenu() {
   $('bCont').textContent = S.started ? `이어하기 (${S.floor}F)` : '이어하기';
   $('bNew').classList.toggle('main', !S.started); $('bCont').classList.toggle('main', S.started);
   menuSprite = spriteSet();
+  const rec = $('menuRec'); if (rec) rec.innerHTML = S.started ? `최고 <b>${S.best}F</b> &nbsp;·&nbsp; 최고 점수 <b>${(S.bestScore || 0).toLocaleString()}</b>` : '';
 }
 let menuSprite = null;
 function play(fromFloor) { audio(); startFloor(fromFloor); S.started = true; save(); show('play'); }
@@ -1712,6 +1713,11 @@ addEventListener('keydown', e => {
   if (e.code === 'Escape' || e.code === 'KeyP') { if (screen === 'play') { pauseGame(); e.preventDefault(); } else if (screen === 'pause') show('play'); return; }
   if (screen === 'story' && (e.code === 'Space' || e.code === 'Enter')) { e.preventDefault(); storyNext(); return; }
   if (e.code === 'KeyM') { audio(); setMusic(!music.on); return; }
+  if ((screen === 'menu' || screen === 'pause') && (e.code === 'ArrowUp' || e.code === 'ArrowDown' || e.code === 'KeyW' || e.code === 'KeyS')) {
+    const bs = [...$(screen).querySelectorAll('.btns .btn')].filter(b => !b.disabled); if (!bs.length) return;
+    const i = bs.indexOf(document.activeElement), d = (e.code === 'ArrowUp' || e.code === 'KeyW') ? -1 : 1;
+    bs[(i < 0 ? (d > 0 ? 0 : bs.length - 1) : (i + d + bs.length) % bs.length)].focus(); e.preventDefault(); return;
+  }
   const k = KEYS[e.code]; if (!k || screen !== 'play') return;
   e.preventDefault(); audio();
   if (k === 'j' && !input.j) input.jp = true;
@@ -1731,6 +1737,208 @@ function bindTouch(id, k) {
 bindTouch('tL', 'l'); bindTouch('tR', 'r'); bindTouch('tJ', 'j');
 addEventListener('touchstart', () => { if (!touchMode) { touchMode = true; $('touch').classList.toggle('on', screen === 'play'); $('menuHint').textContent = '화면 아래 버튼으로 이동하고 점프해요'; } }, { passive: true });
 
+// ------------------------------------------------------------------ title screen
+const TITLE = (() => {
+  const mk = (w, h) => { const c = document.createElement('canvas'); c.width = w; c.height = h; const g = c.getContext('2d'); g.imageSmoothingEnabled = false; return [c, g]; };
+  const r = mulberry(9917);
+  // sky: banded dusk with dithered seams
+  const [sky, sg] = mk(VW, VH);
+  const bands = ['#0c0720', '#160b2e', '#231038', '#371542', '#521b48', '#74224a', '#9a2d45', '#c4403e', '#e85d34'];
+  const bh = Math.ceil(330 / bands.length);
+  bands.forEach((c, i) => { sg.fillStyle = c; sg.fillRect(0, i * bh, VW, bh + 1); });
+  for (let i = 1; i < bands.length; i++) { sg.fillStyle = bands[i]; const y = i * bh; for (let x = 0; x < VW; x += 2) { sg.fillRect(x + (y & 2 ? 1 : 0), y - 2, 1, 1); sg.fillRect(x + 1, y - 4, 1, 1); } }
+  sg.fillStyle = bands[bands.length - 1]; sg.fillRect(0, 330, VW, 30);
+  const stars = Array.from({ length: 80 }, () => ({ x: r() * VW | 0, y: r() * 190 | 0, p: r() * 6.3, s: r() < .15 ? 2 : 1 }));
+  // distant tower skylines, tiled twice for seamless drift
+  function skyline(col, win, hmin, hmax, wmin, wmax, base, lit) {
+    const [c, g] = mk(VW * 2, VH);
+    let x = 0;
+    while (x < VW) {
+      const w = (wmin + r() * (wmax - wmin)) | 0, h = (hmin + r() * (hmax - hmin)) | 0, top = base - h;
+      for (const ox of [0, VW]) {
+        g.fillStyle = col; g.fillRect(x + ox, top, w, VH - top);
+        if (r() < .6) for (let k = 0; k < w; k += 6) g.fillRect(x + ox + k, top - 4, 3, 4);
+        else { g.fillRect(x + ox + 2, top - 6, w - 4, 6); g.fillRect(x + ox + w / 2 - 1, top - 16, 2, 10); }
+      }
+      const rr = mulberry(x * 31 + h);
+      for (let yy = top + 8; yy < base + 30; yy += 11) for (let xx = 4; xx < w - 4; xx += 8) if (rr() < lit) {
+        for (const ox of [0, VW]) { g.fillStyle = win; g.fillRect(x + ox + xx, yy, 2, 4); }
+      }
+      x += w + ((2 + r() * 14) | 0);
+    }
+    return c;
+  }
+  const far = skyline('#2a1440', '#5c2e58', 70, 170, 24, 54, 330, .25);
+  const near = skyline('#1a0b28', '#ffb05e', 40, 120, 30, 70, 340, .12);
+  // main tower
+  const TX = 412, TW = 116, TTOP = 92;
+  const [tow, tg] = mk(TW + 40, VH);
+  const ox = 20;
+  tg.fillStyle = '#2e1f45'; tg.fillRect(ox, TTOP, TW, VH - TTOP);
+  for (let y = TTOP + 10, row = 0; y < VH; y += 8, row++) {
+    for (let x = (row & 1) ? -8 : 0; x < TW; x += 16) {
+      const v = mulberry(y * 97 + x)(); tg.fillStyle = v < .3 ? '#38274f' : v < .8 ? '#33234b' : '#3e2c57';
+      tg.fillRect(ox + Math.max(0, x) + 1, y + 1, Math.min(15, TW - Math.max(0, x) - 1), 7);
+    }
+  }
+  // shading: lit left rim, dark right side
+  tg.fillStyle = 'rgba(255,170,120,.16)'; tg.fillRect(ox, TTOP, 4, VH);
+  tg.fillStyle = 'rgba(8,2,16,.35)'; tg.fillRect(ox + TW - 26, TTOP, 26, VH); tg.fillRect(ox + TW - 10, TTOP, 10, VH);
+  // crown with battlements
+  tg.fillStyle = '#3d2b58'; tg.fillRect(ox - 8, TTOP - 2, TW + 16, 12);
+  tg.fillStyle = '#4c3870'; tg.fillRect(ox - 8, TTOP - 2, TW + 16, 2);
+  tg.fillStyle = '#3d2b58'; for (let x = -8; x < TW + 8; x += 16) tg.fillRect(ox + x, TTOP - 12, 9, 10);
+  tg.fillStyle = '#4c3870'; for (let x = -8; x < TW + 8; x += 16) tg.fillRect(ox + x, TTOP - 12, 9, 2);
+  tg.fillStyle = 'rgba(8,2,16,.4)'; tg.fillRect(ox - 8, TTOP + 8, TW + 16, 2);
+  // ledges
+  const LEDGES = [[-22, 178], [TW - 4, 236], [-14, 286]];
+  for (const [lx, ly] of LEDGES) {
+    tg.fillStyle = '#4a3668'; tg.fillRect(ox + lx, ly, 26, 6);
+    tg.fillStyle = '#5e4784'; tg.fillRect(ox + lx, ly, 26, 2);
+    tg.fillStyle = '#1d1230'; tg.fillRect(ox + lx, ly + 6, 26, 2);
+    tg.fillStyle = '#2a1b40'; tg.fillRect(ox + lx + 4, ly + 8, 4, 4); tg.fillRect(ox + lx + 18, ly + 8, 4, 4);
+  }
+  const WINS = [[18, 124], [76, 150], [44, 196], [14, 250], [82, 268], [48, 312]];
+  for (const [wx, wy] of WINS) { tg.fillStyle = '#140a22'; tg.fillRect(ox + wx - 1, wy - 3, 14, 23); tg.fillRect(ox + wx + 1, wy - 5, 10, 2); }
+  // embers
+  const emb = Array.from({ length: 46 }, () => ({ x: r() * VW, y: 200 + r() * 160, v: 10 + r() * 26, p: r() * 6.3, l: r() }));
+  const bubbles = [];
+  let t = 0;
+  function lavaY(x) { return 322 + Math.round(2 * Math.sin(x * .03 + t * 1.6) + 1.5 * Math.sin(x * .071 - t * 2.3)); }
+  function draw(dt, sprites) {
+    t += dt;
+    const g = ctx; g.imageSmoothingEnabled = false;
+    g.drawImage(sky, 0, 0);
+    for (const s of stars) { const a = .35 + .65 * Math.max(0, Math.sin(t * 1.3 + s.p)); g.fillStyle = `rgba(255,240,220,${a.toFixed(2)})`; g.fillRect(s.x, s.y, s.s, s.s); }
+    // wish star above the tower
+    const sx = TX + TW / 2, sy = 40 + Math.round(Math.sin(t * 1.2) * 2), pul = 1 + .12 * Math.sin(t * 2.4);
+    let gr = g.createRadialGradient(sx, sy, 0, sx, sy, 60 * pul);
+    gr.addColorStop(0, 'rgba(255,236,160,.55)'); gr.addColorStop(.35, 'rgba(255,190,110,.18)'); gr.addColorStop(1, 'rgba(255,160,90,0)');
+    g.globalCompositeOperation = 'lighter'; g.fillStyle = gr; g.fillRect(sx - 70, sy - 70, 140, 140); g.globalCompositeOperation = 'source-over';
+    g.fillStyle = '#ffe9a0'; g.fillRect(sx - 1, sy - 9, 3, 19); g.fillRect(sx - 9, sy - 1, 19, 3);
+    g.fillStyle = '#fff'; g.fillRect(sx - 2, sy - 4, 5, 9); g.fillRect(sx - 4, sy - 2, 9, 5);
+    g.fillStyle = '#ffe9a0'; g.fillRect(sx - 5, sy - 5, 2, 2); g.fillRect(sx + 4, sy - 5, 2, 2); g.fillRect(sx - 5, sy + 4, 2, 2); g.fillRect(sx + 4, sy + 4, 2, 2);
+    // skylines
+    const fo = (t * 3) % VW, no = (t * 8) % VW;
+    g.drawImage(far, -fo, 0); g.fillStyle = 'rgba(120,40,70,.18)'; g.fillRect(0, 150, VW, 210);
+    g.drawImage(near, -no, 0);
+    // tower + flickering windows
+    g.drawImage(tow, TX - ox, 0);
+    for (const [wx, wy] of WINS) {
+      const f = .82 + .18 * Math.sin(t * 7 + wx) * Math.sin(t * 3.1 + wy);
+      g.fillStyle = `rgba(255,${(186 * f) | 0},${(90 * f) | 0},1)`; g.fillRect(TX + wx, wy - 2, 12, 20); g.fillRect(TX + wx + 2, wy - 4, 8, 2);
+      g.fillStyle = '#fff3c4'; g.fillRect(TX + wx + 2, wy + 2, 3, 10);
+      g.fillStyle = '#140a22'; g.fillRect(TX + wx + 5, wy - 2, 2, 20); g.fillRect(TX + wx, wy + 7, 12, 2);
+      gr = g.createRadialGradient(TX + wx + 6, wy + 8, 0, TX + wx + 6, wy + 8, 22);
+      gr.addColorStop(0, 'rgba(255,170,80,.22)'); gr.addColorStop(1, 'rgba(255,170,80,0)');
+      g.globalCompositeOperation = 'lighter'; g.fillStyle = gr; g.fillRect(TX + wx - 16, wy - 14, 44, 44); g.globalCompositeOperation = 'source-over';
+    }
+    // pennant on top
+    const px = TX + TW / 2 - 1, py = TTOP - 36;
+    g.fillStyle = '#1d1230'; g.fillRect(px, py, 2, 26);
+    for (let i = 0; i < 14; i++) { const w = Math.round(Math.sin(t * 5 - i * .5) * 1.5); g.fillStyle = i < 2 ? '#c23a2a' : '#ff6a3a'; g.fillRect(px + 2 + i, py + 1 + w + (i >> 2), 1, Math.max(1, 8 - (i >> 1))); }
+    // hero on the right ledge, hopping now and then
+    if (sprites) {
+      const hx = TX + TW + 9, feet = 236, ph = t % 3.2, air = ph < .55;
+      const hop = air ? Math.sin(ph / .55 * Math.PI) * 22 : 0;
+      const fr = air ? 2 : (Math.floor(t * 2) % 2 ? 0 : 0);
+      const bob = air ? 0 : (Math.floor(t * 2.2) % 2);
+      g.drawImage(sprites[fr], hx - (OX + 6) * 2, feet - (OY + 20) * 2 - hop * 1 + bob, SW * 2, SH * 2);
+    }
+    // lava glow + body
+    gr = g.createLinearGradient(0, 230, 0, 330);
+    gr.addColorStop(0, 'rgba(255,90,30,0)'); gr.addColorStop(1, 'rgba(255,110,40,.45)');
+    g.globalCompositeOperation = 'lighter'; g.fillStyle = gr; g.fillRect(0, 230, VW, 100); g.globalCompositeOperation = 'source-over';
+    for (let x = 0; x < VW; x += 2) {
+      const y = lavaY(x);
+      g.fillStyle = '#fff2ae'; g.fillRect(x, y, 2, 1);
+      g.fillStyle = '#ffd23f'; g.fillRect(x, y + 1, 2, 2);
+      g.fillStyle = '#ff8a1e'; g.fillRect(x, y + 3, 2, 7);
+      g.fillStyle = '#e2401a'; g.fillRect(x, y + 10, 2, 12);
+      g.fillStyle = '#a8240e'; g.fillRect(x, y + 22, 2, VH - y - 22);
+      if (((x >> 1) + (t * 6 | 0)) % 9 === 0) { g.fillStyle = '#ffb347'; g.fillRect(x, y + 6 + ((x * 7) % 9), 2, 1); }
+    }
+    g.fillStyle = '#ff8a1e'; for (let x = 0; x < VW; x += 4) g.fillRect(x + ((x >> 2) & 1) * 2, lavaY(x) + 21, 2, 1);
+    if (Math.random() < dt * 2.5) bubbles.push({ x: Math.random() * VW | 0, t: 0 });
+    for (let i = bubbles.length - 1; i >= 0; i--) {
+      const b = bubbles[i]; b.t += dt; const y = lavaY(b.x);
+      if (b.t < .5) { const s = 2 + (b.t * 8 | 0); g.fillStyle = '#ffd23f'; g.fillRect(b.x - (s >> 1), y - s + 2, s, s); g.fillStyle = '#ff8a1e'; g.fillRect(b.x - (s >> 1) + 1, y - s + 3, s - 2, s - 2); }
+      else if (b.t < .8) { g.fillStyle = '#ffe27a'; const k = (b.t - .5) * 30 | 0; g.fillRect(b.x - k, y - 4 - k / 2, 2, 2); g.fillRect(b.x + k, y - 4 - k / 2, 2, 2); g.fillRect(b.x, y - 6 - k, 2, 2); }
+      else bubbles.splice(i, 1);
+    }
+    // embers
+    for (const e of emb) {
+      e.y -= e.v * dt; e.l -= dt * .25;
+      if (e.y < 120 || e.l <= 0) { e.y = 330; e.x = Math.random() * VW; e.l = .6 + Math.random() * .4; }
+      const x = e.x + Math.sin(t * 1.5 + e.p) * 6, a = Math.min(1, e.l * 2) * Math.min(1, (e.y - 120) / 80);
+      g.fillStyle = e.p > 3 ? `rgba(255,210,63,${a.toFixed(2)})` : `rgba(255,122,61,${a.toFixed(2)})`;
+      g.fillRect(x | 0, e.y | 0, e.p > 5 ? 2 : 1, e.p > 5 ? 2 : 1);
+    }
+    // left scrim for the menu
+    gr = g.createLinearGradient(0, 0, 360, 0);
+    gr.addColorStop(0, 'rgba(8,3,18,.72)'); gr.addColorStop(.6, 'rgba(8,3,18,.35)'); gr.addColorStop(1, 'rgba(8,3,18,0)');
+    g.fillStyle = gr; g.fillRect(0, 0, 360, VH);
+    drawVignette && drawVignette();
+  }
+  return { draw };
+})();
+
+// ------------------------------------------------------------------ logo
+const LOGO = (() => {
+  const G = {
+    E: ['#####', '#....', '#....', '####.', '#....', '#....', '#####'],
+    S: ['.####', '#....', '#....', '.###.', '....#', '....#', '####.'],
+    C: ['.####', '#....', '#....', '#....', '#....', '#....', '.####'],
+    A: ['.###.', '#...#', '#...#', '#####', '#...#', '#...#', '#...#'],
+    P: ['####.', '#...#', '#...#', '####.', '#....', '#....', '#....'],
+    9: ['.###.', '#...#', '#...#', '.####', '....#', '....#', '.###.'],
+  };
+  const W = 256, H = 74;
+  const mk = () => { const c = document.createElement('canvas'); c.width = W; c.height = H; const g = c.getContext('2d'); g.imageSmoothingEnabled = false; return [c, g]; };
+  const [mA, gA] = mk(), [mB, gB] = mk(), [tmp, gt] = mk(), [tmp2, gt2] = mk();
+  function glyph(g, ch, x, y, s) { G[ch].forEach((row, j) => { for (let i = 0; i < 5; i++) if (row[i] === '#') g.fillRect(x + i * s, y + j * s, s, s); }); }
+  function tint(src, fill, g = gt, c = tmp) { g.globalCompositeOperation = 'source-over'; g.clearRect(0, 0, W, H); g.drawImage(src, 0, 0); g.globalCompositeOperation = 'source-in'; g.fillStyle = fill; g.fillRect(0, 0, W, H); g.globalCompositeOperation = 'source-over'; return c; }
+  function part(g, M, face, side, hl, depth) {
+    const o = tint(M, '#12060e');
+    for (let d = 0; d <= depth; d++) for (const [dx, dy] of [[-1, 0], [1, 0], [0, -1], [0, 1]]) g.drawImage(o, dx, d + dy);
+    const sd = tint(M, side); for (let d = depth; d >= 1; d--) g.drawImage(sd, 0, d);
+    g.drawImage(tint(M, face), 0, 0);
+    const h = tint(M, hl); gt.globalCompositeOperation = 'destination-out'; gt.drawImage(M, 0, 1); gt.drawImage(M, 1, 0); gt.globalCompositeOperation = 'source-over';
+    g.drawImage(h, 0, 0);
+  }
+  const drips = [[186, 0], [200, 1.3], [226, .6], [240, 2.1]];
+  function draw(cv, now) {
+    const t = now / 1000, g = cv.getContext('2d'); g.imageSmoothingEnabled = false; g.clearRect(0, 0, W, H);
+    gA.clearRect(0, 0, W, H); gB.clearRect(0, 0, W, H); gA.fillStyle = gB.fillStyle = '#fff';
+    'ESCAPE'.split('').forEach((ch, i) => glyph(gA, ch, 4 + i * 28, 18 + Math.round(Math.sin(t * 3 - i * .7) * 1.2), 5));
+    glyph(gB, 9, 177, 4, 7); glyph(gB, 9, 217, 4, 7);
+    // glow behind the 99
+    // ESCAPE: cream stone
+    const fa = g.createLinearGradient(0, 18, 0, 53); fa.addColorStop(0, '#fffaf0'); fa.addColorStop(.45, '#ffe6bc'); fa.addColorStop(1, '#f7a462');
+    part(g, mA, fa, '#7a2a3a', '#ffffff', 4);
+    // 99: molten
+    const fb = g.createLinearGradient(0, 4, 0, 53); fb.addColorStop(0, '#fff3a8'); fb.addColorStop(.3, '#ffd23f'); fb.addColorStop(.6, '#ff8a1e'); fb.addColorStop(1, '#e2401a');
+    part(g, mB, fb, '#6e1408', '#fffbe0', 4);
+    // drips under the 99
+    for (const [x, ph] of drips) {
+      const k = ((t * .7 + ph) % 2.4) / 2.4, len = Math.min(9, Math.floor(k * 14)), y0 = 57;
+      if (k < .64) { g.fillStyle = '#12060e'; g.fillRect(x - 1, y0, 4, len + 1); g.fillStyle = '#ff8a1e'; g.fillRect(x, y0, 2, len); g.fillStyle = '#ffd23f'; g.fillRect(x, y0, 1, Math.max(0, len - 2)); }
+      else { const fy = y0 + 9 + (k - .64) * 40; g.fillStyle = '#12060e'; g.fillRect(x - 1, fy - 1, 4, 4); g.fillStyle = '#ff8a1e'; g.fillRect(x, fy, 2, 2); }
+    }
+    // shine sweep across the whole word every few seconds
+    const sw = (t % 4.5) / 1.2;
+    if (sw < 1) {
+      for (const M of [mA, mB]) {
+        gt2.globalCompositeOperation = 'source-over'; gt2.clearRect(0, 0, W, H);
+        const bx = -30 + sw * (W + 60); gt2.fillStyle = 'rgba(255,255,255,.75)';
+        gt2.beginPath(); gt2.moveTo(bx, 0); gt2.lineTo(bx + 8, 0); gt2.lineTo(bx - 14, H); gt2.lineTo(bx - 22, H); gt2.fill();
+        gt2.globalCompositeOperation = 'destination-in'; gt2.drawImage(M, 0, 0); g.drawImage(tmp2, 0, 0);
+      }
+    }
+  }
+  return { draw, W, H };
+})();
+
 // ------------------------------------------------------------------ loop
 let last = performance.now();
 function songFor() { return screen === 'story' ? 0 : L ? themeIdx(L.f) : 0; }
@@ -1749,13 +1957,8 @@ function frame(now) {
   } else if (L && (screen === 'pause' || screen === 'rest' || screen === 'modal')) {
     draw(); ctx.fillStyle = 'rgba(10,5,20,.35)'; ctx.fillRect(0, 0, VW, VH);
   } else {
-    // menu backdrop: a slow scroll through the saved floor
-    if (!menuL || menuL.f !== S.floor) menuL = genFloor(S.floor);
-    L = menuL; P = MENU_P; tFloor += dt; wallX = -9999;
-    cam.x = (now / 1000 * 30) % Math.max(1, (L.cols - 40) * T); cam.y = R * T - VH - 20; liquidY = R * T - 34;
-    draw();
-    ctx.fillStyle = 'rgba(10,5,20,.25)'; ctx.fillRect(0, 0, VW, VH);
-    if (menuSprite) { const g = $('menuHero').getContext('2d'); g.imageSmoothingEnabled = false; g.clearRect(0, 0, 40, 40); const k = Math.floor(now / 110) % 4; const fr = [1, 0, 2, 0][k]; g.drawImage(menuSprite[fr], -OX + 6, -OY + 8 + (fr === 0 ? 1 : 0)); }
+    TITLE.draw(dt, menuSprite);
+    const lc = $('logo'); if (lc && screen === 'menu') LOGO.draw(lc, now);
   }
   if (AC) musicTick(screen === 'menu' || screen === 'how' || screen === 'avatar' ? themeIdx(S.floor) : songFor());
   requestAnimationFrame(frame);

@@ -59,7 +59,26 @@ h1,h2,h3{font-family:Jua,"Gowun Dodum",sans-serif;font-weight:400;margin:0;line-
 .btn.main{background:#ff6a2b;border-color:#ffb27a;color:#2a0d00}
 .btn[disabled]{opacity:.4;pointer-events:none}
 .hint{color:var(--muted);font-size:clamp(12px,2.2vmin,15px);text-align:center}
-#menuHero{position:static;width:clamp(90px,20vmin,170px);height:auto;aspect-ratio:1;image-rendering:pixelated}
+/* title screen */
+#menu{background:none;align-items:stretch;justify-content:center;padding:0 0 0 7%}
+.tcol{display:flex;flex-direction:column;align-items:flex-start;gap:2.2vmin;width:46%}
+#logo{position:static;width:100%;height:auto;image-rendering:pixelated;filter:drop-shadow(0 0 2.4vmin rgba(255,110,40,.35)) drop-shadow(0 .8vmin 1vmin rgba(0,0,0,.5))}
+.menu .btn[disabled]{display:none}
+.tag{margin:-1vmin 0 .6vmin .6vmin;font-family:Jua,sans-serif;font-size:clamp(13px,2.7vmin,20px);color:#ffd9a8;letter-spacing:.06em;text-shadow:0 2px 0 rgba(0,0,0,.5)}
+.menu .btns{width:min(300px,78%);gap:.9vmin}
+.menu .btn{position:relative;min-height:44px;padding:1vmin 2vmin 1vmin max(3.4vmin,24px);border:0;border-radius:0;text-align:left;color:#efe6ff;background:rgba(18,9,32,.62);box-shadow:inset 0 0 0 2px rgba(255,255,255,.08),inset 0 -3px 0 rgba(0,0,0,.35);clip-path:polygon(4px 0,calc(100% - 4px) 0,100% 4px,100% calc(100% - 4px),calc(100% - 4px) 100%,4px 100%,0 calc(100% - 4px),0 4px);transition:transform .08s,background .08s,color .08s}
+.menu .btn::before{content:"";position:absolute;left:max(1.3vmin,9px);top:50%;width:0;height:0;margin-top:-5px;border:5px solid transparent;border-left:6px solid currentColor;opacity:0;transform:translateX(-4px);transition:opacity .08s,transform .08s}
+.menu .btn:hover,.menu .btn:focus-visible{transform:translateX(6px);background:rgba(40,20,64,.85);color:#ffd23f;outline:none}
+.menu .btn:hover::before,.menu .btn:focus-visible::before{opacity:1;transform:none}
+.menu .btn.main{background:linear-gradient(#ff8a3d,#ff5a22);color:#2a0d00;box-shadow:inset 0 2px 0 rgba(255,240,200,.55),inset 0 -4px 0 #b8360a}
+.menu .btn.main:hover,.menu .btn.main:focus-visible{color:#2a0d00;background:linear-gradient(#ffa05a,#ff6a2b)}
+.rec{margin:.4vmin 0 0 .4vmin;font-size:clamp(11px,2vmin,14px);color:#c9bfe0;min-height:1.2em}
+.rec b{color:#ffd23f;font-weight:700}
+#menu .hint{margin:-1.4vmin 0 0 .4vmin;text-align:left;opacity:.7}
+#pause .btn{text-align:center;padding-left:2vmin}
+@media (max-width:700px){.tcol{width:62%}#menu{padding-left:5%}}
+@media (max-height:440px){.tcol{gap:1.2vmin}.menu .btns{gap:4px}.menu .btn{min-height:40px}#menu .hint{display:none}}
+@media (prefers-reduced-motion:reduce){.menu .btn,.menu .btn::before{transition:none}}
 /* panels */
 .panel{flex-direction:column;background:rgba(16,8,28,.94);padding:2.4vmin 3vmin;gap:1.6vmin}
 .phead{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
@@ -145,16 +164,19 @@ h1,h2,h3{font-family:Jua,"Gowun Dodum",sans-serif;font-weight:400;margin:0;line-
   </div>
 
   <div id="menu" class="layer menu on">
-    <canvas id="menuHero" width="40" height="40"></canvas>
-    <div class="title"><small>FLOOR IS LAVA · 99층 탈출</small><span>Escape99</span></div>
-    <div class="btns">
-      <button class="btn main" id="bCont">이어하기</button>
-      <button class="btn" id="bNew">새 게임</button>
-      <button class="btn" id="bAvatar">아바타</button>
-      <button class="btn" id="bHow">게임 설명</button>
+    <div class="tcol">
+      <canvas id="logo" width="256" height="74" role="img" aria-label="Escape99"></canvas>
+      <p class="tag">용암을 피해, 99층 꼭대기까지</p>
+      <div class="btns">
+        <button class="btn main" id="bCont">이어하기</button>
+        <button class="btn" id="bNew">새 게임</button>
+        <button class="btn" id="bAvatar">아바타</button>
+        <button class="btn" id="bHow">게임 설명</button>
+      </div>
+      <p class="rec" id="menuRec"></p>
+      <p class="hint" id="menuHint">A · D 이동 &nbsp; Space 점프 &nbsp; ESC 일시정지</p>
     </div>
     <div style="position:absolute;top:2vmin;right:2vmin"><button class="mute" aria-label="음악 끄기" aria-pressed="false"><svg viewBox="0 0 12 12" aria-hidden="true"><path d="M2 4h2l3-2.5v9L4 8H2z" fill="#fff"/><path d="M8.5 4q1.5 2 0 4M9.8 2.8q2.6 3.2 0 6.4" stroke="#fff" fill="none" stroke-width="1"/><path class="off" d="M1 1l10 10" stroke="#ff6b6b" stroke-width="1.6" style="display:none"/></svg></button></div>
-    <p class="hint" id="menuHint">A · D 이동 &nbsp; Space 점프 &nbsp; ESC 일시정지</p>
   </div>
 
   <div id="pause" class="layer menu">
