@@ -1,0 +1,200 @@
+{
+ "fox": {
+  "main": "#ff7a3d",
+  "sub": "#fff3e0",
+  "line": "#3a1f14",
+  "acc": "#ffd23f",
+  "tip": "#ffd23f",
+  "cheek": "#ff4d4d",
+  "ear": "#ffd9b8"
+ },
+ "bunny": {
+  "main": "#3c4a8f",
+  "sub": "#e3e8f5",
+  "line": "#141b3d",
+  "acc": "#ffe08a",
+  "ear": "#b9a5ff",
+  "cheek": "#b9a5ff"
+ },
+ "golem": {
+  "main": "#7aa35e",
+  "sub": "#a8b59a",
+  "line": "#26301f",
+  "acc": "#e0524b",
+  "cheek": "#d9a066",
+  "shade": "#8c8c84",
+  "bodyc": "#9a9a92"
+ },
+ "axolotl": {
+  "main": "#ff9a8b",
+  "sub": "#fff0ea",
+  "line": "#5a1f2b",
+  "acc": "#ff5d73",
+  "cheek": "#ff5d73"
+ },
+ "sheep": {
+  "main": "#cfe8ff",
+  "sub": "#ffe6ef",
+  "line": "#33415c",
+  "acc": "#ffc94d",
+  "cheek": "#ff9eb5"
+ },
+ "robot": {
+  "main": "#3a4a7a",
+  "sub": "#1c2541",
+  "line": "#0b0f1f",
+  "acc": "#00f5d4",
+  "acc2": "#f15bb5",
+  "shade": "#28345a"
+ },
+ "bee": {
+  "main": "#f6b21b",
+  "sub": "#fff1c1",
+  "line": "#3b2418",
+  "acc": "#4a2c2a",
+  "cheek": "#ff8c42",
+  "gog": "#2ec4b6",
+  "belly": false,
+  "bodyc": "#f6b21b"
+ },
+ "ghost": {
+  "main": "#f4f1ff",
+  "sub": "#ffffff",
+  "line": "#3d2a5c",
+  "acc": "#7b2cbf",
+  "cheek": "#d7b8ff",
+  "hat": "#5a2a8c",
+  "band": "#e0aa3e"
+ },
+ "gecko": {
+  "main": "#e9c46a",
+  "sub": "#f8e7b9",
+  "line": "#4a2e1c",
+  "acc": "#e76f51",
+  "acc2": "#2a9d8f",
+  "cheek": "#e76f51"
+ },
+ "penguin": {
+  "main": "#1e3a6e",
+  "sub": "#e3f6ff",
+  "line": "#0b132b",
+  "acc": "#ffc300",
+  "cheek": "#ff9eb5",
+  "belly": true,
+  "beak": "#ff9f1c"
+ },
+ "cat": {
+  "main": "#ffc8d6",
+  "sub": "#fff5f8",
+  "line": "#3a2a35",
+  "acc": "#9bd770",
+  "cheek": "#ff7aa2",
+  "ear": "#ff9ab8"
+ },
+ "dragon": {
+  "main": "#3a1d72",
+  "sub": "#9d6ff0",
+  "line": "#12052b",
+  "acc": "#ffe45e",
+  "acc2": "#9d4edd",
+  "cheek": "#c77dff"
+ },
+ "deer": {
+  "main": "#c07f50",
+  "sub": "#fff1e0",
+  "line": "#3b2416",
+  "acc": "#8fd16a",
+  "acc2": "#f3e0c7",
+  "cheek": "#ff9e80"
+ },
+ "frog": {
+  "main": "#5cc46a",
+  "sub": "#d8f5c8",
+  "line": "#1f3d22",
+  "acc": "#ff6b81",
+  "cheek": "#ff6b81"
+ },
+ "owl": {
+  "main": "#4a3f9c",
+  "sub": "#f1e9d2",
+  "line": "#15102e",
+  "acc": "#f7b801",
+  "cheek": "",
+  "beak": "#f7b801"
+ },
+ "chick": {
+  "main": "#ffe066",
+  "sub": "#fff7c2",
+  "line": "#4a3b10",
+  "acc": "#ff9f1c",
+  "cheek": "#ffab76",
+  "beak": "#ff9f1c"
+ },
+ "panda": {
+  "main": "#fafafa",
+  "sub": "#fafafa",
+  "line": "#1d1d24",
+  "acc": "#e63946",
+  "cheek": "#ffb3c1",
+  "earfill": "#1d1d24",
+  "ear": "#1d1d24",
+  "bodyc": "#1d1d24",
+  "shade": "#1d1d24"
+ },
+ "jelly": {
+  "main": "#c8a8ff",
+  "sub": "#ffffff",
+  "line": "#3b2a66",
+  "acc": "#ff9ed8",
+  "cheek": "#ff9ed8"
+ },
+ "mushroom": {
+  "main": "#ffe8d1",
+  "sub": "#fff6ea",
+  "line": "#3d2418",
+  "acc": "#e5383b",
+  "cheek": "#ff8a80",
+  "bodyc": "#ffe8d1"
+ },
+ "raccoon": {
+  "main": "#9aa0ad",
+  "sub": "#e9ecf2",
+  "line": "#1f2129",
+  "acc": "#2b2d42",
+  "acc2": "#3b3e4d",
+  "cheek": "#ffb3a7",
+  "ear": "#3b3e4d"
+ },
+ "bear": {
+  "main": "#e8b48a",
+  "sub": "#fff0e0",
+  "line": "#3d2016",
+  "acc": "#ef476f",
+  "cheek": "#ff7096"
+ },
+ "hamster": {
+  "main": "#f4a259",
+  "sub": "#fff3e2",
+  "line": "#3d2410",
+  "acc": "#ffd60a",
+  "cheek": "#ff6b6b",
+  "ear": "#ffc6a5"
+ },
+ "aurora": {
+  "main": "#5b8def",
+  "sub": "#eaf6ff",
+  "line": "#101a3d",
+  "acc": "#7cf5c4",
+  "acc2": "#c58cff",
+  "tip": "#7cf5c4",
+  "cheek": "#c58cff",
+  "ear": "#c9f7e8"
+ },
+ "slime": {
+  "main": "#8ee64e",
+  "sub": "#d8ffb8",
+  "line": "#1d3b12",
+  "acc": "#ffffff",
+  "cheek": "#ff9ecf"
+ }
+}
