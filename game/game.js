@@ -233,12 +233,13 @@ const SFX = {
   stomp: () => { beep(260, .08, 'square', .06, -160); setTimeout(() => beep(620, .09, 'square', .04, 400), 40); },
   geyser: () => { beep(90, .4, 'sawtooth', .05, 200); }, bubble: () => beep(500, .15, 'sine', .05, 300), pop: () => beep(900, .06, 'square', .04, -500),
   grab: () => beep(330, .08, 'square', .05, 120), portal: () => { beep(300, .25, 'sine', .05, 900); }, grind: () => beep(1400, .12, 'triangle', .03, -300), jelly: () => beep(200, .18, 'sine', .07, 500),
+  thud: () => { beep(70, .3, 'square', .09, -30); beep(140, .12, 'sawtooth', .05, -100); }, stab: () => beep(1800, .06, 'square', .05, -1200), whoosh: () => beep(900, .2, 'sawtooth', .03, -700),
   flip: () => beep(700, .18, 'sine', .06, -400), crumble: () => beep(120, .12, 'square', .03, -40), shield: () => beep(1200, .2, 'sine', .05, -600), buy: () => beep(880, .12, 'triangle', .05, 300),
 };
 
 // ------------------------------------------------------------------ level generation
 // tiles: 0 empty, 1 solid, 2 spike up, 3 spike down, 4 spring, 5 speed, 6 sticky, 7 ice, 8 crumble
-const SOLID = [0, 1, 0, 0, 1, 1, 1, 1, 1, 0, 1, 0, 1, 1, 0];
+const SOLID = [0, 1, 0, 0, 1, 1, 1, 1, 1, 0, 1, 0, 1, 1, 0, 1, 1, 0];
 function genFloor(f) {
   const rnd = mulberry(f * 7919 + 13);
   const ri = (a, b) => a + Math.floor(rnd() * (b - a + 1));
@@ -247,7 +248,7 @@ function genFloor(f) {
   const len = final ? 210 : Math.min(150, 70 + f * 0.9 + ri(0, 12));
   const cols = Math.ceil(len) + 40;
   const map = new Uint8Array(cols * R);
-  const E = { gems: [], stars: [], cannons: [], planes: [], orbs: [], movers: [], foes: [], geysers: [], bubbles: [], vines: [], sleds: [], tornados: [], jets: [], portals: [], levers: [], cranes: [], rails: [], zones: [] };
+  const E = { gems: [], stars: [], cannons: [], planes: [], orbs: [], movers: [], foes: [], traps: [], geysers: [], bubbles: [], vines: [], sleds: [], tornados: [], jets: [], portals: [], levers: [], cranes: [], rails: [], zones: [] };
   const set = (x, y, v) => { if (x >= 0 && x < cols && y >= 0 && y < R) map[y * cols + x] = v; };
   const get = (x, y) => (x >= 0 && x < cols && y >= 0 && y < R) ? map[y * cols + x] : 0;
   let x = 0, h = 17;
@@ -280,6 +281,13 @@ function genFloor(f) {
     portal() { flat(5); const pA = x - 2; for (let k = 0; k < 2; k++) { for (let y = 0; y < R; y++) set(x, y, 1); x++; } flat(3); const pB = x - 2; flat(4, { gems: true }); E.portals.push({ ax: pA * T + 8, ay: h * T - 14, bx: pB * T + 8, by: h * T - 14 }); E.zones.push([pA - 3, x + 1]); },
     lever() { flat(4); E.levers.push({ x: (x - 2) * T + 8, y: h * T, on: false }); const l0 = x; const w = ri(11, 14); let gx = x + 1, gh = h - 1; while (gx < l0 + w - 2) { const pw = ri(2, 3); for (let k = 0; k < pw; k++) set(gx + k, gh, 14); gem(gx, gh - 2); gx += pw + 2; gh = Math.max(5, Math.min(h, gh + ri(-2, 1))); } x += w; E.zones.push([l0 - 4, x + 1]); flat(4); },
     rail() { flat(4); const r0 = x; const pts = [[r0 * T, h * T - 2], [(r0 + 7) * T, (h - 5) * T], [(r0 + 14) * T, (h - 5) * T], [(r0 + 19) * T, (h - 3) * T - 2]]; E.rails.push({ pts, s: 0 }); for (let k = 2; k < 19; k += 3) { const q = [r0 * T + k * T, 0]; const yy = k < 7 ? h * T - 2 - (k / 7) * 5 * T : k < 14 ? (h - 5) * T : (h - 5) * T + (k - 14) / 5 * 2 * T; E.gems.push({ x: q[0], y: yy - 26 }); } x += 19; h = Math.max(6, h - 3); E.zones.push([r0 - 1, x + 1]); flat(5); },
+    troll() { const k = ['hammer', 'trapdoor', 'popspike', 'arrow', 'crusher', 'axe'][Math.floor(rnd() * (f > 4 ? 6 : 3))]; SEG[k](); },
+    hammer() { flat(2); const a = x; flat(11, { gems: true }); E.traps.push({ k: 'hammer', tx: (a - 1) * T, lo: (a + 2) * T, hi: (a + 8) * T, gy: h * T, st: 'wait' }); E.zones.push([a, x]); },
+    trapdoor() { flat(4); const a = x; const w = ri(2, 3); for (let k = 0; k < w; k++) { for (let y = h; y < R; y++) set(x, y, 16); x++; } E.traps.push({ k: 'trapdoor', x: a * T, w, row: h, st: 'wait' }); flat(4); },
+    popspike() { flat(5); const a = x - 2; set(a, h - 1, 17); E.traps.push({ k: 'popspike', x: a * T, w: 1, row: h - 1, st: 'wait' }); flat(3); },
+    arrow() { flat(3); const a = x; flat(9, { gems: true }); E.traps.push({ k: 'arrow', tx: (a + 1) * T, st: 'wait' }); },
+    crusher() { flat(4); const a = x; flat(6); E.traps.push({ k: 'crusher', x: (a + 2) * T, gy: h * T, top: Math.max(0, h - 9) * T, ph: rnd() * 2.6, st: 'run' }); E.zones.push([a, x]); flat(2); },
+    axe() { flat(3); const a = x; flat(7); E.traps.push({ k: 'axe', px: (a + 3) * T + 8, py: Math.max(1, h - 8) * T, len: Math.min(100, h * T - 28 - Math.max(1, h - 8) * T), ph: rnd() * 6, st: 'run' }); E.zones.push([a, x]); flat(2); },
     sticky() { flat(1); for (let i = 0; i < 5; i++) col(x++, h, 6); flat(3, { gems: true }); },
     ice() { for (let i = 0; i < 7; i++) { col(x, h, 7); if (i % 2) gem(x, h - 2); x++; } x += 3; flat(3); },
     crumble() { flat(2); const w = ri(6, 9); for (let i = 0; i < w; i++) { set(x, h, 8); if (i % 2) gem(x, h - 2); x++; } flat(3); },
@@ -317,11 +325,11 @@ function genFloor(f) {
   // start pad
   flat(8);
   let order;
-  if (f === 1) order = ['flat', 'walker', 'geyser', 'gap', 'step', 'spring', 'spikes', 'flyer', 'geyser', 'cannon', 'gap', 'hop'];
+  if (f === 1) order = ['flat', 'walker', 'geyser', 'gap', 'step', 'trapdoor', 'spring', 'spikes', 'flyer', 'geyser', 'cannon', 'popspike', 'gap', 'hop'];
   else if (f === 2) order = ['flat', 'walker', 'geyser', 'speed', 'step', 'plane', 'spikes', 'flyer', 'geyser', 'gap', 'crumble'];
   else if (f === 3) order = ['flat', 'flyer', 'geyser', 'ceiling', 'gap', 'walker', 'mover', 'geyser', 'spikes', 'spring', 'hop'];
   else order = null;
-  const pool = [['flat', 3], ['gap', 6], ['step', 4], ['spikes', 5], ['hop', 4], ['spring', 3], ['speed', 3], ['crumble', f > 3 ? 3 : 0], ['mover', f > 4 ? (th.movers ? 6 : 3) : 0], ['cannon', 2], ['plane', f > 4 ? 1.4 : 0], ['ceiling', f > 4 ? 1.8 : 0], ['ice', th.ice ? 5 : 1], ['sticky', th.sticky ? 4 : 0.6], ['walker', 4 + Math.min(3, f / 25)], ['flyer', f > 2 ? 3 + Math.min(3, f / 25) : 0]];
+  const pool = [['flat', 3], ['gap', 6], ['step', 4], ['spikes', 5], ['hop', 4], ['spring', 3], ['speed', 3], ['crumble', f > 3 ? 3 : 0], ['mover', f > 4 ? (th.movers ? 6 : 3) : 0], ['cannon', 2], ['plane', f > 4 ? 1.4 : 0], ['ceiling', f > 4 ? 1.8 : 0], ['ice', th.ice ? 5 : 1], ['sticky', th.sticky ? 4 : 0.6], ['walker', 4 + Math.min(3, f / 25)], ['troll', f > 1 ? 5 + Math.min(3, f / 20) : 0], ['flyer', f > 2 ? 3 + Math.min(3, f / 25) : 0]];
   const SYS = [['geyser'], ['bubble'], ['vine'], ['sled'], ['tornado'], ['jelly', 'clouds'], ['conveyor', 'crane'], ['jet'], ['portal', 'lever'], ['rail'], []];
   const ALL = SYS.flat(); const ti = themeIdx(f);
   const sig = final ? ALL : SYS[ti];
@@ -329,7 +337,7 @@ function genFloor(f) {
   const pick = () => { const tot = pool.reduce((s, p) => s + p[1], 0); let r = rnd() * tot; for (const p of pool) { r -= p[1]; if (r <= 0) return p[0]; } return 'flat'; };
   let i = 0, bigCount = 0;
   while (x < len) {
-    let s = order ? order[i] : (i % 2 === 1 && sig.length) ? sig[Math.floor(rnd() * sig.length)] : (older.length && rnd() < (final ? .6 : .3)) ? older[Math.floor(rnd() * older.length)] : pick(); i++;
+    let s = order ? order[i] : (f > 1 && i % 4 === 2) ? 'troll' : (i % 2 === 1 && sig.length) ? sig[Math.floor(rnd() * sig.length)] : (older.length && rnd() < (final ? .6 : .3)) ? older[Math.floor(rnd() * older.length)] : pick(); i++;
     if (order && i > order.length) { order = null; s = pick(); }
     if (['plane', 'cannon', 'ceiling'].includes(s)) { if (bigCount >= (final ? 6 : 2)) s = 'gap'; else bigCount++; }
     SEG[s]();
@@ -570,6 +578,67 @@ function drawSpecialTile(v, tx, ty, x, y, th) {
   return false;
 }
 
+// ------------------------------------------------------------------ troll traps (no warning)
+// tiles: 15 fallen hammer head (solid, drawn by trap), 16 trapdoor (looks like ground), 17 hidden spike (pops up)
+function trapsUpdate(dt) {
+  const run = P.mode === 'run';
+  for (const tr of L.E.traps) {
+    tr.t = (tr.t || 0) + dt;
+    if (tr.k === 'hammer') {
+      if (tr.st === 'wait' && P.x > tr.tx) { const fall = (tr.gy - (cam.y - 40)); const tt = Math.sqrt(2 * fall / 2600); tr.x = Math.max(tr.lo, Math.min(tr.hi, Math.round((P.x + 6 + Math.max(60, P.vx) * tt - 16) / T) * T)); tr.y = cam.y - 40; tr.vy = 0; tr.st = 'fall'; }
+      else if (tr.st === 'fall') { tr.vy += 2600 * dt; tr.y += tr.vy * dt; if (run && overlapP(tr.x + 1, tr.y - 30, 30, 46)) die('trap'); if (tr.y + 16 >= tr.gy) { tr.y = tr.gy - 16; tr.st = 'down'; shake = Math.max(shake, .22); SFX.thud(); const c = Math.floor(tr.x / T), r = Math.floor(tr.y / T); if (!L.get(c, r)) L.set(c, r, 15); if (!L.get(c + 1, r)) L.set(c + 1, r, 15); for (let k = 0; k < 2; k++) dust(tr.x + 8 + k * 16, tr.gy, k ? 1 : -1); if (run && overlapP(tr.x, tr.y, 32, 16)) die('trap'); } }
+    } else if (tr.k === 'trapdoor') {
+      if (tr.st === 'wait' && P.x + P.w > tr.x + 3 && P.x < tr.x + tr.w * T) { tr.st = 'drop'; tr.t = 0; }
+      else if (tr.st === 'drop' && tr.t > .05) { tr.st = 'gone'; SFX.crumble(); for (let k = 0; k < tr.w; k++) { const c = Math.floor(tr.x / T) + k; for (let y = 0; y < R; y++) if (L.get(c, y) === 16) { L.set(c, y, 0); if (y < tr.row + 2) burst(c * T + 8, y * T + 8, [L.th.tile[0], L.th.tile[1]], 5, 70, 2); } } P.ground = false; }
+    } else if (tr.k === 'popspike') {
+      if (tr.st === 'wait' && P.x + P.w > tr.x - 9 && P.x < tr.x + tr.w * T) { tr.st = 'up'; for (let k = 0; k < tr.w; k++) L.set(Math.floor(tr.x / T) + k, tr.row, 2); SFX.stab(); }
+    } else if (tr.k === 'arrow') {
+      if (tr.st === 'wait' && P.x > tr.tx) { tr.st = 'fly'; tr.x = cam.x + VW + 10; tr.y = P.y + 9; SFX.whoosh(); }
+      else if (tr.st === 'fly') { tr.x -= 560 * dt; if (run && overlapP(tr.x, tr.y - 1, 16, 3)) die('trap'); if (tr.x < cam.x - 40) tr.st = 'gone'; }
+    } else if (tr.k === 'crusher') {
+      const cyc = (tr.t + tr.ph) % 2.6; let off;
+      if (cyc < 1.2) off = 0; else if (cyc < 1.32) off = (cyc - 1.2) / .12; else if (cyc < 1.75) off = 1; else off = 1 - (cyc - 1.75) / .85;
+      const prev = tr.off || 0; tr.off = off;
+      if (prev < 1 && off >= 1) { shake = Math.max(shake, .12); SFX.thud(); dust(tr.x + 8, tr.gy); dust(tr.x + 24, tr.gy, 1); }
+      const by = tr.top + (tr.gy - tr.top - 24) * off;
+      tr.by = by;
+      if (run && overlapP(tr.x, by, 32, 24)) { if (off > prev && P.y > by) die('trap'); else if (P.x + P.w / 2 < tr.x + 16) P.x = Math.min(P.x, tr.x - P.w); else P.x = Math.max(P.x, tr.x + 32); }
+    } else if (tr.k === 'axe') {
+      tr.a = Math.sin(tr.t * 2.1 + tr.ph) * 1.0;
+      const bx = tr.px + Math.sin(tr.a) * tr.len, by = tr.py + Math.cos(tr.a) * tr.len;
+      if (run && overlapP(bx - 12, by - 7, 24, 19)) die('trap');
+    }
+  }
+}
+function drawTraps(cx, cy) {
+  for (const tr of L.E.traps) {
+    if (tr.k === 'hammer' && tr.st !== 'wait') {
+      const x = Math.round(tr.x - cx), y = Math.round(tr.y - cy);
+      ctx.fillStyle = '#1a1423'; ctx.fillRect(x + 12, y - 34, 8, 35); ctx.fillStyle = '#8a5a30'; ctx.fillRect(x + 13, y - 33, 6, 33); ctx.fillStyle = '#b07a44'; ctx.fillRect(x + 13, y - 33, 2, 33);
+      ctx.fillStyle = '#1a1423'; ctx.fillRect(x - 1, y - 1, 34, 18); ctx.fillStyle = '#6b7280'; ctx.fillRect(x, y, 32, 16); ctx.fillStyle = '#aab3bf'; ctx.fillRect(x, y, 32, 3); ctx.fillRect(x, y, 3, 16); ctx.fillStyle = '#3a3f4b'; ctx.fillRect(x, y + 13, 32, 3); ctx.fillStyle = '#c9d1da'; ctx.fillRect(x + 5, y + 6, 22, 1);
+      if (tr.st === 'fall') { ctx.fillStyle = 'rgba(255,255,255,.5)'; for (let k = 0; k < 3; k++) ctx.fillRect(x + 4 + k * 11, y - 20 - k * 6, 1, 14); }
+    } else if (tr.k === 'arrow' && tr.st === 'fly') {
+      const x = Math.round(tr.x - cx), y = Math.round(tr.y - cy);
+      ctx.fillStyle = '#1a1423'; ctx.fillRect(x - 1, y - 2, 4, 5); ctx.fillStyle = '#c9d1da'; ctx.fillRect(x, y - 1, 3, 3); ctx.fillStyle = '#8a5a30'; ctx.fillRect(x + 3, y, 12, 1); ctx.fillStyle = '#ff4d4d'; ctx.fillRect(x + 13, y - 2, 3, 2); ctx.fillRect(x + 13, y + 1, 3, 2);
+      ctx.fillStyle = 'rgba(255,255,255,.4)'; ctx.fillRect(x + 17, y, 14, 1);
+    } else if (tr.k === 'crusher') {
+      const x = Math.round(tr.x - cx), by = Math.round((tr.by ?? tr.top) - cy);
+      ctx.fillStyle = '#1a1d22'; ctx.fillRect(x + 11, -4, 10, by + 4); ctx.fillStyle = '#6b7280'; ctx.fillRect(x + 13, -4, 6, by + 4); ctx.fillStyle = '#9aa5b1'; ctx.fillRect(x + 13, -4, 2, by + 4);
+      ctx.fillStyle = '#1a1423'; ctx.fillRect(x - 1, by - 1, 34, 26); ctx.fillStyle = '#4b525e'; ctx.fillRect(x, by, 32, 24); ctx.fillStyle = '#6b7280'; ctx.fillRect(x, by, 32, 3); ctx.fillStyle = '#ffcc33'; for (let k = 0; k < 32; k += 8) { ctx.fillRect(x + k, by + 6, 4, 4); }
+      ctx.fillStyle = '#c9d1da'; for (let k = 0; k < 8; k++) { ctx.fillRect(x + k * 4, by + 21, 3, 3); ctx.fillRect(x + k * 4 + 1, by + 24, 1, 2); }
+    } else if (tr.k === 'axe') {
+      const px = Math.round(tr.px - cx), py = Math.round(tr.py - cy); const a = tr.a || 0;
+      const bx = px + Math.sin(a) * tr.len, by = py + Math.cos(a) * tr.len;
+      for (let k = 0; k <= 20; k++) { ctx.fillStyle = k % 2 ? '#6b7280' : '#9aa5b1'; ctx.fillRect(Math.round(px + (bx - px) * k / 20) - 1, Math.round(py + (by - py) * k / 20) - 1, 2, 2); }
+      ctx.fillStyle = '#1a1423'; ctx.fillRect(px - 4, py - 4, 8, 8); ctx.fillStyle = '#6b7280'; ctx.fillRect(px - 3, py - 3, 6, 6);
+      ctx.save(); ctx.translate(Math.round(bx), Math.round(by)); ctx.rotate(-a); ctx.scale(1.5, 1.5);
+      ctx.fillStyle = '#1a1423'; ctx.beginPath(); ctx.moveTo(-11, -4); ctx.quadraticCurveTo(0, 14, 11, -4); ctx.lineTo(7, -2); ctx.quadraticCurveTo(0, 6, -7, -2); ctx.fill();
+      ctx.fillStyle = '#c9d1da'; ctx.beginPath(); ctx.moveTo(-9, -3); ctx.quadraticCurveTo(0, 11, 9, -3); ctx.lineTo(6, -2); ctx.quadraticCurveTo(0, 5, -6, -2); ctx.fill();
+      ctx.fillStyle = '#ffffff'; ctx.fillRect(-6, 3, 12, 1); ctx.restore();
+    }
+  }
+}
+
 // ------------------------------------------------------------------ state
 let L = null;           // level
 let P = null;           // player
@@ -630,8 +699,8 @@ function dust(x, y, dir = 0) { for (let i = 0; i < 5; i++) parts.push({ x: x + (
 // ------------------------------------------------------------------ update
 function die(reason) {
   if (P.mode === 'dead' || P.mode === 'exit') return;
-  if ((reason === 'spike' || reason === 'enemy') && P.shield > 0 && P.inv <= 0) { P.shield--; P.inv = 1.2; SFX.shield(); P.vy = -300 * P.g; toast('방패가 막아줬어요!'); updateHud(true); return; }
-  if (P.inv > 0 && (reason === 'spike' || reason === 'enemy')) return;
+  if ((reason === 'spike' || reason === 'enemy' || reason === 'trap') && P.shield > 0 && P.inv <= 0) { P.shield--; P.inv = 1.2; SFX.shield(); P.vy = -300 * P.g; toast('방패가 막아줬어요!'); updateHud(true); return; }
+  if (P.inv > 0 && (reason === 'spike' || reason === 'enemy' || reason === 'trap')) return;
   combo = { n: 0, t: 0 };
   P.why = reason; P.mode = 'dead'; P.deadT = 0; S.deaths++; save(); SFX.die(); shake = .35; flash = .25; slow = .45;
   const av = avByKey[S.eq.av]; burst(P.x + 6, P.y + 10, av.pal.slice(0, 5), 26, 170, 3);
@@ -668,7 +737,7 @@ function update(dt) {
   else if (P.mode === 'crane') craneUpdate(dt);
   else if (P.mode === 'rail') railUpdate(dt);
   else runUpdate(dt, st);
-  if (P.mode !== 'dead' && P.mode !== 'exit') gadgets(dt);
+  if (P.mode !== 'dead' && P.mode !== 'exit') { gadgets(dt); trapsUpdate(dt); }
 
   // collectibles
   const cx = P.x + P.w / 2, cy = P.y + P.h / 2;
@@ -906,6 +975,7 @@ function draw() {
   for (const q of pops) { q.t += 1 / 60; ctx.globalAlpha = Math.max(0, 1 - q.t * 2); ctx.fillStyle = '#ffffff'; const yy = Math.round(q.y - cy - q.t * 30); ctx.fillRect(Math.round(q.x - cx), yy, 3, 1); ctx.fillRect(Math.round(q.x - cx + 1), yy - 1, 1, 3); ctx.fillRect(Math.round(q.x - cx + 5), yy - 1, 1, 3); } ctx.globalAlpha = 1; pops = pops.filter(q => q.t < .5);
   for (const s of L.E.stars) if (!s.taken) { ctx.globalAlpha = .35 + .2 * Math.sin(tFloor * 6); ctx.fillStyle = '#ffd23f'; ctx.fillRect(s.x - cx - 2, s.y - cy - 2 + bob, 11, 11); ctx.globalAlpha = 1; drawMap(STAR, STARP, s.x - cx, s.y - cy + bob, false); }
   drawGadgets(cx, cy, th, lights);
+  drawTraps(cx, cy);
   for (const e of L.E.foes) drawFoe(e, cx, cy, th);
   for (const o of L.E.orbs) drawOrb(o.x - cx, o.y - cy, o.dir);
   for (const c of L.E.cannons) drawCannon(c.x - cx, c.y - cy, c);
@@ -1202,8 +1272,9 @@ function drawTile(tx, ty, v, x, y, th) {
     }
     return;
   }
+  if (v === 15 || v === 17) return;
   if (v === 9) { drawLedge(tx, ty, x, y, th); return; }
-  if (v >= 10 && v !== 12 && v !== 13) { drawSpecialTile(v, tx, ty, x, y, th); return; }
+  if (v >= 10 && v <= 14 && v !== 12 && v !== 13) { drawSpecialTile(v, tx, ty, x, y, th); return; }
   if (v === 8) { const k = tx + ',' + ty; const jit = crumbleT.has(k) ? Math.round((Math.random() - .5) * 2) : 0; ctx.fillStyle = '#1a1423'; ctx.fillRect(x + jit, y, T, 8); ctx.fillStyle = '#b08850'; ctx.fillRect(x + 1 + jit, y + 1, T - 2, 5); ctx.fillStyle = '#e0bc80'; ctx.fillRect(x + 1 + jit, y + 1, T - 2, 1); ctx.fillStyle = '#7a5a30'; ctx.fillRect(x + 1 + jit, y + 5, T - 2, 1); ctx.fillStyle = '#1a1423'; ctx.fillRect(x + 5 + jit, y + 2, 1, 3); ctx.fillRect(x + 6 + jit, y + 4, 2, 1); ctx.fillRect(x + 11 + jit, y + 1, 1, 3); return; }
   const above = L.get(tx, ty - 1), below = L.get(tx, ty + 1);
   const open = !SOLID[above];
@@ -1221,7 +1292,7 @@ function drawTile(tx, ty, v, x, y, th) {
     if (th.key === 'snow' && hash(tx, ty + 3) > .5) { ctx.fillStyle = '#e8f8ff'; const ix = x + 3 + (hash(ty, tx) * 9 | 0); ctx.fillRect(ix, y + T, 3, 2); ctx.fillRect(ix + 1, y + T + 2, 1, 3); }
     if (th.key === 'candy' && hash(tx, ty + 3) > .55) { ctx.fillStyle = th.tile[2]; const ix = x + 2 + (hash(ty, tx) * 10 | 0); ctx.fillRect(ix, y + T - 2, 3, 4); ctx.fillRect(ix + 1, y + T + 2, 1, 2); }
   }
-  if (open && v === 1 && !SOLID[above] && above === 0) {
+  if (open && (v === 1 || v === 16) && !SOLID[above] && above === 0) {
     const hh = hash(tx * 7, ty * 3);
     if (hh < .28) { const d = DECO[th.key][hh < .14 ? 0 : 1]; const rows = d[0]; const flick = th.key === 'lava' && Math.sin(tFloor * 9 + tx) > .6 ? -1 : 0; drawMap(rows, d[1], x + 3 + (hash(tx, ty * 5) * 8 | 0), y - rows.length + flick, false); }
     else if (hh > .8 && th.key !== 'space' && th.key !== 'factory' && th.key !== 'final') { ctx.fillStyle = mixc(top, hi, .5); const gx = x + (hash(ty, tx * 3) * 12 | 0); ctx.fillRect(gx, y - 2, 1, 2); ctx.fillRect(gx + 2, y - 3, 1, 3); ctx.fillRect(gx + 4, y - 1, 1, 1); }
