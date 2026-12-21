@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>바닥은 용암 99층</title>
-<meta name="claude:search" content="도트 그래픽 2D 플랫폼 러너 게임 맛보기. 아래에서 용암이 차오르고 왼쪽에서 벽이 밀어오는 동안 점프해서 99층 탑을 올라가요. 대포, 비행기, 천장 달리기, 스프링·대시 발판, 10층마다 바뀌는 테마와 휴게실 상점, 아바타와 장신구 꾸미기가 있어요. Floor is lava 스타일 픽셀 게임.">
+<meta name="claude:search" content="도트 그래픽 2D 플랫폼 러너 게임 맛보기. 아래에서 용암이 차오르고 왼쪽에서 거대한 파도가 밀려오는 동안 점프해서 99층 탑을 올라가요. 대포, 비행기, 천장 달리기, 스프링·대시 발판, 10층마다 바뀌는 테마와 휴게실 상점, 아바타와 장신구 꾸미기가 있어요. Floor is lava 스타일 픽셀 게임.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Jua&family=Gowun+Dodum&display=swap" rel="stylesheet">
 <style>
@@ -32,6 +32,13 @@ h1,h2,h3{font-family:Jua,"Gowun Dodum",sans-serif;font-weight:400;margin:0;line-
 #pauseBtn{pointer-events:auto;width:46px;height:46px;border-radius:12px;background:rgba(10,6,20,.6);display:grid;place-items:center}
 #pauseBtn svg{width:20px;height:20px}
 #hud .best{font-size:clamp(12px,2vmin,15px);color:var(--muted)}
+.wave{position:relative;width:clamp(120px,24vmin,210px);height:12px;border-radius:6px;background:rgba(10,6,20,.55);border:2px solid rgba(255,255,255,.25);overflow:hidden}
+.wave i{display:block;height:100%;width:0;background:linear-gradient(90deg,#47b4ff,#ffd23f,#ff4d2e);transition:width .1s}
+.wave.hot{border-color:#ff4d2e;animation:hot .4s steps(2) infinite}
+@keyframes hot{50%{border-color:#ffd23f}}
+.scorebox{display:flex;align-items:baseline;gap:8px;font-family:Jua,sans-serif;text-shadow:0 2px 0 #1a1423}
+#hScore{font-weight:400;font-size:clamp(18px,3.6vmin,30px)}
+#hCombo{font-size:clamp(16px,3vmin,26px);color:#ffd23f;display:inline-block}
 #shieldTag{display:none;color:#9ad1ff;font-weight:700}
 #danger{position:absolute;left:0;top:0;bottom:0;width:18%;background:linear-gradient(90deg,rgba(255,40,40,.55),transparent);opacity:0;pointer-events:none}
 /* touch */
@@ -117,6 +124,8 @@ h1,h2,h3{font-family:Jua,"Gowun Dodum",sans-serif;font-weight:400;margin:0;line-
     <div class="top">
       <div style="display:flex;flex-direction:column;gap:6px">
         <div class="floorbox"><b id="hFloor">1F</b><div style="display:flex;flex-direction:column;gap:4px"><div class="tower"><i id="hTower"></i></div><span class="best" id="hBest">최고 1F</span></div></div>
+        <div class="wave" title="파도와의 거리"><i id="hWave"></i></div>
+        <div class="scorebox"><b id="hScore">0</b><span id="hCombo">×2</span></div>
         <span id="shieldTag">방패 ×1</span>
       </div>
       <div style="display:flex;gap:8px;align-items:center">
@@ -178,9 +187,11 @@ h1,h2,h3{font-family:Jua,"Gowun Dodum",sans-serif;font-weight:400;margin:0;line-
     <div class="phead"><h2>게임 설명</h2><button class="btn" id="hBack" style="font-size:18px">돌아가기</button></div>
     <div class="scroll"><div class="howto">
       <h3>목표</h3>
-      <p>아래에서 용암이 차오르고, 왼쪽에서 벽이 밀고 들어와요. 오른쪽 끝의 문까지 달려가면 한 층 위로 올라가요. 99층 꼭대기까지 가 보세요.</p>
+      <p>아래에서 용암이 차오르고, 왼쪽에서 거대한 파도가 밀려와요. 멈춰 있으면 파도에 밀려나요. 오른쪽 끝의 문까지 달려가면 한 층 위로 올라가요. 99층 꼭대기까지 가 보세요.</p>
       <h3>조작</h3>
       <ul><li><span class="kbd">A</span> <span class="kbd">D</span> 또는 방향키: 이동</li><li><span class="kbd">Space</span> 또는 <span class="kbd">W</span>: 점프 (길게 누르면 더 높이)</li><li><span class="kbd">ESC</span>: 일시정지 &nbsp; <span class="kbd">M</span>: 음악 켜기/끄기</li><li>터치: 화면 아래 버튼</li></ul>
+      <h3>몬스터와 콤보</h3>
+      <p>걸어 다니는 몬스터와 날아다니는 몬스터는 위에서 밟으면 잡혀요. 옆에서 부딪히면 죽어요. 밟을 때 점프 키를 누르고 있으면 더 높이 튀어 올라요. 보석, 몬스터, 별 조각을 쉬지 않고 이어서 모으면 콤보 배수(×2, ×3…)가 올라가 점수가 커져요.</p>
       <h3>체크포인트와 저장</h3>
       <p>문을 지날 때마다 그 층이 저장돼요. 죽으면 그 층의 처음부터 다시 시작해요. 게임을 꺼도 이어하기로 돌아올 수 있어요.</p>
       <h3>탈것과 발판</h3>
