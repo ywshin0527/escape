@@ -298,7 +298,25 @@ function genFloorSeed(f, variant) {
     geyser() { flat(3); const gx = x; flat(3); E.geysers.push({ x: (gx + 1) * T, y: h * T, w: 2 * T, st: 'idle', t: rnd() * 1.2, hgt: 0 }); for (let k = 0; k < 4; k++) gem(gx + 2, h - 4 - k * 2); E.zones.push([gx - 1, gx + 6]); h = Math.max(6, h - 6); flat(6, { gems: true }); },
     bubble() { flat(4); const bx = x, h0 = h; E.bubbles.push({ hx: (bx - 2) * T + 8, hy: h0 * T - 22, x: (bx - 2) * T + 8, y: h0 * T - 22, st: 'idle', t: 0 }); const w = ri(11, 14); for (let k = 2; k < w - 1; k += 3) gem(bx + k, h0 - 3 - (k % 2) * 2); x += w; h = Math.max(7, h - ri(1, 3)); E.zones.push([bx - 4, x + 1]); flat(5, { gems: true }); },
     vine() { flat(3); const vx0 = x; const w = ri(10, 13); const n = w >= 12 ? 2 : 1; const ay = Math.max(2, h - 8); for (let k = 0; k < n; k++) { const ac = vx0 + 2 + k * 6; set(ac, ay - 1, 1); E.vines.push({ ax: ac * T + 8, ay: ay * T, len: (h - 3 - ay) * T, cd: 0, th: 0, w: 0 }); gem(ac + 3, h - 6); } x += w; E.zones.push([vx0 - 2, x + 1]); flat(5, { gems: true }); },
-    sled() { flat(4); const sx = x; const s = { x: (sx - 3) * T + 2, y: h * T, st: 'idle' }; E.sleds.push(s); const end = x + ri(26, 34); while (x < end) { const q = rnd(); if (q < .4) { flat(ri(4, 6), { gems: true }); x += ri(2, 4); } else if (q < .7) { flat(ri(3, 5)); col(x, h); set(x, h - 1, 2); gem(x, h - 4); x++; } else flat(ri(4, 6), { gems: true }); } flat(2); s.end = x * T; E.zones.push([sx - 4, x + 1]); flat(5); },
+    sled() {
+      flat(4); const sx = x; const s = { x: (sx - 3) * T + 2, y: h * T, st: 'idle' }; E.sleds.push(s);
+      const end = x + ri(44, 52) + Math.round(12 * D); let last = '';
+      const spk = n => { for (let k = 0; k < n; k++) { col(x, h); set(x, h - 1, 2); x++; } };
+      const fly = (cx, up) => E.foes.push({ type: 'fly', x: cx * T, y: h * T - up, x0: cx * T, y0: h * T - up, ax: 6, dead: false, dt: 0, t: rnd() * 6 });
+      while (x < end) {
+        const q = rnd(); let k = q < .2 ? 'gap' : q < .38 ? 'spikes' : q < .52 ? 'wall' : q < .68 ? 'lowfly' : q < .82 ? 'combo' : q < .92 ? 'rocks' : 'double'; if (D < .35 && (k === 'combo' || k === 'double')) k = 'spikes';
+        if (k === last) k = 'spikes'; last = k;
+        if (k === 'gap') { flat(ri(2, 3)); x += ri(3, 5); gem(x - 2, h - 4); }
+        else if (k === 'spikes') { flat(ri(2, 3)); spk(D < .35 ? ri(1, 2) : ri(2, 3)); gem(x - 1, h - 4); }
+        else if (k === 'wall') { flat(2); h = Math.max(8, h - 2); flat(ri(3, 4), { gems: true }); if (rnd() < .6) { x += 2; h = Math.min(20, h + 2); } }
+        else if (k === 'lowfly') { flat(2); spk(1); flat(2); fly(x + 1, 60); flat(3); }
+        else if (k === 'combo') { flat(2); spk(1); flat(3); x += ri(3, 4); flat(3); spk(2); }
+        else if (k === 'rocks') { flat(2); h = Math.max(8, h - 1); flat(2); h = Math.max(8, h - 1); flat(2, { gems: true }); x += 3; h = Math.min(20, h + 2); }
+        else { flat(2); spk(1); flat(5); spk(1); flat(5); spk(2); }
+        flat(ri(6, 8) - Math.round(D * 2));
+      }
+      flat(2); s.end = x * T; E.zones.push([sx - 4, x + 1]); flat(5);
+    },
     tornado() { flat(3); const tx0 = x; flat(4); E.tornados.push({ x: (tx0 + 2) * T, w: 2 * T, y0: Math.max(0, h - 11) * T, y1: h * T }); for (let k = 0; k < 4; k++) gem(tx0 + 3, h - 3 - k * 2); E.zones.push([tx0 - 1, tx0 + 6]); h = Math.max(5, h - 7); flat(6, { gems: true }); },
     jelly() { flat(3); const jx = x; x += 2; for (let k = 0; k < 3; k++) { col(x, Math.min(R - 2, h + 3), 10); x++; } x += 1; gem(jx + 4, h - 3); gem(jx + 5, h - 5); E.zones.push([jx - 1, x + 2]); h = Math.max(6, h - 4); flat(5, { gems: true }); },
     clouds() { flat(3); const c0 = x; const w = ri(11, 14); let cx2 = x + 1, ch = h - 1; while (cx2 < c0 + w - 2) { for (let k = 0; k < 2; k++) set(cx2 + k, ch, 11); gem(cx2, ch - 2); cx2 += 4; ch = Math.max(5, Math.min(h + 1, ch + ri(-2, 1))); } x += w; E.zones.push([c0 - 1, x + 1]); flat(4); },
@@ -1389,6 +1407,9 @@ function update(dt) {
   if (tFloor > 1.2 && !bossLock()) wallX += (base + rubber) * dt;
   const lv = (3.4 + L.f * .1) * st.slow * (1 + tFloor / 35);
   if (tFloor > 1.5 && !bossLock()) liquidY -= lv * dt;
+  // until a par time that scales with the floor's length, the lava stays just under the ground the player runs on
+  { const par = L.door.x / 125 * 1.7 + 12;
+    if (tFloor < par) { const c = Math.floor((P.x + 6) / T); let gr = R; for (let y = Math.max(0, Math.floor((P.y + P.h - 2) / T)); y < R; y++) if (SOLID[L.get(c, y)]) { gr = y; break; } if (gr < R) L.lastG = gr; if (L.lastG) { const lim = L.lastG * T + 14; if (liquidY < lim) liquidY += (lim - liquidY) * Math.min(1, dt * 3); } } }
   // movers
   const onM = P.onM; P.onM = null;
   for (const m of L.E.movers) { if (m.kind === 'sink' || m.kind === 'fall' || m.kind === 'lift') { elemMover(m, dt, onM === m); continue; } const nx = m.x0 + (m.ax ? (Math.sin(tFloor * m.spd + m.ph) * .5 + .5) * m.ax : 0); const ny = m.y0 - (m.ay ? (Math.sin(tFloor * m.spd + m.ph) * .5 + .5) * m.ay : 0); m.dx = nx - m.x; m.dy = ny - m.y; m.x = nx; m.y = ny; }
