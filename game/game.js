@@ -234,7 +234,7 @@ const SFX = {
   geyser: () => { beep(90, .4, 'sawtooth', .05, 200); }, bubble: () => beep(500, .15, 'sine', .05, 300), pop: () => beep(900, .06, 'square', .04, -500),
   grab: () => beep(330, .08, 'square', .05, 120), portal: () => { beep(300, .25, 'sine', .05, 900); }, grind: () => beep(1400, .12, 'triangle', .03, -300), jelly: () => beep(200, .18, 'sine', .07, 500),
   thud: () => { beep(70, .3, 'square', .09, -30); beep(140, .12, 'sawtooth', .05, -100); }, stab: () => beep(1800, .06, 'square', .05, -1200), whoosh: () => beep(900, .2, 'sawtooth', .03, -700),
-  flip: () => beep(700, .18, 'sine', .06, -400), crumble: () => beep(120, .12, 'square', .03, -40), shield: () => beep(1200, .2, 'sine', .05, -600), buy: () => beep(880, .12, 'triangle', .05, 300),
+  flip: () => beep(700, .18, 'sine', .06, -400), crumble: () => beep(120, .12, 'square', .03, -40), shield: () => beep(1200, .2, 'sine', .05, -600), buy: () => beep(880, .12, 'triangle', .05, 300), clang: () => { beep(1480, .22, 'square', .03, -120); beep(2220, .3, 'triangle', .035, -200); setTimeout(() => beep(1760, .18, 'triangle', .025, -100), 90); },
 };
 
 // ------------------------------------------------------------------ level generation
@@ -715,7 +715,7 @@ function update(dt) {
   const gap = P.x - wallX;
   const rubber = gap > 300 ? (gap - 300) * 1.4 : 0;
   if (tFloor > 1.2) wallX += (base + rubber) * dt;
-  const lv = (2.2 + L.f * .1) * st.slow * (1 + tFloor / 40);
+  const lv = (3.4 + L.f * .1) * st.slow * (1 + tFloor / 35);
   if (tFloor > 1.5) liquidY -= lv * dt;
   // movers
   for (const m of L.E.movers) { const nx = m.x0 + (m.ax ? (Math.sin(tFloor * m.spd + m.ph) * .5 + .5) * m.ax : 0); const ny = m.y0 - (m.ay ? (Math.sin(tFloor * m.spd + m.ph) * .5 + .5) * m.ay : 0); m.dx = nx - m.x; m.dy = ny - m.y; m.x = nx; m.y = ny; }
@@ -1576,7 +1576,7 @@ const UPS = [
   { k: 'magnet', n: '자석', d: '근처 보석을 끌어당겨요', max: 3, cost: lv => ({ gem: 40 * (lv + 1) }) },
   { k: 'slow', n: '슬로우', d: '파도와 용암이 8% 느려져요', max: 3, cost: lv => ({ star: 2 * (lv + 1) }) },
 ];
-function openRest() { $('rTitle').textContent = `휴게실 · 다음은 ${S.floor}F`; rTab = 'up'; renderRest(); show('rest'); }
+function openRest() { $('rTitle').textContent = `다음은 ${S.floor}F`; rTab = 'up'; renderRest(); show('rest'); forgeSay('open'); }
 function costText(c) { return c.gem ? `보석 ${c.gem}` : `별 조각 ${c.star}`; }
 function canPay(c) { return c.gem ? S.gems >= c.gem : S.stars >= c.star; }
 function pay(c) { if (c.gem) S.gems -= c.gem; else S.stars -= c.star; }
@@ -1587,11 +1587,21 @@ function renderRest() {
     const wrap = document.createElement('div'); wrap.className = 'ups';
     for (const u of UPS) {
       const lv = S.up[u.k]; const full = lv >= u.max; const c = u.cost(lv);
-      const el = document.createElement('div'); el.className = 'up';
-      el.innerHTML = `<h3></h3><p></p><div class="lv">${Array.from({ length: u.max }, (_, i) => `<i class="${i < lv ? 'f' : ''}"></i>`).join('')}</div>`;
-      el.querySelector('h3').textContent = u.n; el.querySelector('p').textContent = u.d;
-      const b = document.createElement('button'); b.className = 'btn' + (full ? '' : ' main'); b.textContent = full ? '최대' : costText(c); b.disabled = full;
-      b.onclick = () => { if (!canPay(c)) return toast('재료가 부족해요'); pay(c); S.up[u.k]++; SFX.buy(); save(); renderRest(); updateHud(true); };
+      const el = document.createElement('div'); el.className = 'up' + (full ? ' full' : '');
+      const ic = smallCanvas(g => icon(g.canvas, FORGE_ICONS[u.k], FORGE_ICP), 12, 12); ic.className = 'uico';
+      el.appendChild(ic);
+      const txt = document.createElement('div'); txt.className = 'utx';
+      txt.innerHTML = `<h3></h3><p></p><div class="lv">${Array.from({ length: u.max }, (_, i) => `<i class="${i < lv ? 'f' : ''}"></i>`).join('')}</div>`;
+      txt.querySelector('h3').textContent = u.n; txt.querySelector('p').textContent = u.d; el.appendChild(txt);
+      const b = document.createElement('button'); b.className = 'buy' + (full ? ' done' : canPay(c) ? '' : ' poor');
+      if (full) b.textContent = '완성';
+      else { const ci = document.createElement('canvas'); ci.width = ci.height = 7; ci.className = 'ico'; icon(ci, c.gem ? GEM : STAR, c.gem ? GEMP : STARP); b.appendChild(ci); b.appendChild(document.createTextNode(' ' + (c.gem || c.star))); b.setAttribute('aria-label', u.n + ' 강화, ' + costText(c)); }
+      b.onclick = () => {
+        if (full) return forgeSay('max');
+        if (!canPay(c)) { SFX.crumble(); forgeSay('poor'); return; }
+        pay(c); S.up[u.k]++; SFX.clang(); FORGE.strike(true); forgeSay('buy'); save(); renderRest(); updateHud(true);
+        const row = $('rBody').querySelectorAll('.up')[UPS.indexOf(u)]; if (row) row.classList.add('hit');
+      };
       el.appendChild(b); wrap.appendChild(el);
     }
     body.appendChild(wrap);
@@ -1607,10 +1617,10 @@ function renderRest() {
       const pr = document.createElement('span'); pr.className = 'pr'; pr.textContent = owned ? '가지고 있어요' : costText(c); b.appendChild(pr);
       b.onclick = () => {
         if (owned) return toast('아바타 메뉴에서 입을 수 있어요');
-        if (!canPay(c)) return toast('재료가 부족해요');
+        if (!canPay(c)) { forgeSay('poor'); return toast('재료가 부족해요'); }
         pay(c); (it.type === 'acc' ? S.own.acc : S.own.trail).push(it.key);
         if (it.type === 'acc') S.eq[it.slot] = it.key; else S.eq.trail = it.key;
-        SFX.buy(); save(); sprite = spriteSet(); toast(it.name + ' 장착!'); renderRest();
+        SFX.clang(); FORGE.strike(true); forgeSay('wear'); save(); sprite = spriteSet(); toast(it.name + ' 장착!'); renderRest();
       };
       grid.appendChild(b);
     }
@@ -1619,7 +1629,7 @@ function renderRest() {
   document.querySelectorAll('.wGem').forEach(e => e.textContent = S.gems); document.querySelectorAll('.wStar').forEach(e => e.textContent = S.stars);
 }
 $('rtUp').onclick = () => { rTab = 'up'; renderRest(); };
-$('rtShop').onclick = () => { rTab = 'shop'; renderRest(); };
+$('rtShop').onclick = () => { rTab = 'shop'; renderRest(); forgeSay('shop'); };
 $('rGo').onclick = () => { sprite = spriteSet(); show('play'); };
 function showWin() { show('menu'); ask('99층 꼭대기에 도착했어요! 별빛 용 아바타가 열렸어요. 메뉴로 돌아갈까요?', () => show('menu')); }
 
@@ -1939,6 +1949,202 @@ const LOGO = (() => {
   return { draw, W, H };
 })();
 
+// ------------------------------------------------------------------ forge (rest room)
+const FORGE = (() => {
+  const mk = (w, h) => { const c = document.createElement('canvas'); c.width = w; c.height = h; const g = c.getContext('2d'); g.imageSmoothingEnabled = false; return [c, g]; };
+  const FLOOR = 300;
+  const MOLE = [
+    '.......kkkkkkk........',
+    '.....kkFFFFFFFkk......',
+    '....kFFFFFFFFFFFk.....',
+    '...kGGGGGGGGGGFFFk....',
+    '...kgllgggllggFFFk....',
+    '...kglwgggwlggFFFFk...',
+    '...kGggGGGggGFFFFFkk..',
+    '...kfFFFFFFFFFFekssk..',
+    '...kfFFFFFFFFFFFFsssnk',
+    '...kffFFFFFFFFFFFsssk.',
+    '....kffFFFFFFFFFkkkk..',
+    '.....kkkkkkkkkkk......',
+    '....kffffffffffffk....',
+    '...kfffaaaaaaaafffk...',
+    '...kffaaaaaaaaaaffk...',
+    '...kfkaaaAAaaaaakfk...',
+    '...khkaaaaaaaaaakhk...',
+    '...kkkbbbbybbbbbkkk...',
+    '.....kaaaaaaaaaak.....',
+    '.....kaAaaaaaaAak.....',
+    '.....kaaaaaaaaaak.....',
+    '.....kffkk..kkffk.....',
+    '....kppppk..kppppk....',
+    '....kkkkkk..kkkkkk....'];
+  const MP = { k: '#1c1016', f: '#4a3b52', F: '#66547a', s: '#ff9aa8', n: '#d0607a', e: '#000', g: '#d9a441', G: '#9c6e22', l: '#8fd3ff', w: '#fff', a: '#8a4b2a', A: '#6a361d', b: '#2e1c14', y: '#ffd23f', h: '#3a2a20', p: '#241820' };
+  const [mole, mg] = mk(22, 24);
+  MOLE.forEach((r, y) => [...r].forEach((ch, x) => { if (ch !== '.') { mg.fillStyle = MP[ch]; mg.fillRect(x, y, 1, 1); } }));
+  const MX = 84, MS = 3, MY = FLOOR - 24 * MS;
+  const SH = { x: MX + 15 * MS, y: MY + 13 * MS };
+  const AX = 150, ATOP = 280, HIT = { x: 170, y: ATOP };
+  // static background
+  const [bg, g] = mk(VW, VH);
+  g.fillStyle = '#1e1217'; g.fillRect(0, 0, VW, VH);
+  for (let y = 0, row = 0; y < FLOOR; y += 10, row++) for (let x = (row & 1) ? -10 : 0; x < VW; x += 20) {
+    const v = mulberry(y * 131 + x * 7)(); g.fillStyle = v < .3 ? '#2a1a20' : v < .85 ? '#261820' : '#311f27'; g.fillRect(x + 1, y + 1, 18, 9);
+    if (v > .93) { g.fillStyle = '#1a0f14'; g.fillRect(x + 6, y + 4, 4, 2); }
+  }
+  // floor
+  g.fillStyle = '#17100f'; g.fillRect(0, FLOOR, VW, VH - FLOOR);
+  for (let x = 0, i = 0; x < VW; x += 32, i++) { g.fillStyle = i & 1 ? '#2c1d1c' : '#291b1a'; g.fillRect(x + 1, FLOOR + 1, 31, 14); g.fillStyle = i & 1 ? '#241817' : '#271a19'; g.fillRect(x - 15, FLOOR + 16, 31, 14); g.fillRect(x + 1, FLOOR + 31, 31, 30); }
+  g.fillStyle = '#3d2a26'; g.fillRect(0, FLOOR, VW, 2);
+  // chimney hood
+  g.fillStyle = '#34282e'; g.beginPath(); g.moveTo(8, 150); g.lineTo(104, 150); g.lineTo(80, 0); g.lineTo(32, 0); g.fill();
+  g.fillStyle = '#463840'; g.fillRect(8, 146, 96, 6); g.fillStyle = '#5a4a52'; g.fillRect(8, 146, 96, 2);
+  g.fillStyle = '#2a2026'; for (let y = 10; y < 146; y += 18) g.fillRect(32 - (y > 0 ? (150 - y) * 0 : 0), y, 48, 2);
+  g.fillStyle = '#6a5a62'; for (let y = 30; y < 146; y += 36) { g.fillRect(30 + (146 - y) * .0, y, 2, 2); }
+  // furnace body (brick dome)
+  const FX = 8, FW = 96, FT = 158;
+  g.fillStyle = '#4a2420'; g.fillRect(FX, FT, FW, FLOOR - FT);
+  for (let y = FT, row = 0; y < FLOOR; y += 8, row++) for (let x = (row & 1) ? -6 : 0; x < FW; x += 12) {
+    const v = mulberry(y * 17 + x)(); g.fillStyle = v < .4 ? '#6a3428' : v < .8 ? '#5e2e24' : '#7a3e2e';
+    g.fillRect(FX + Math.max(0, x) + 1, y + 1, Math.min(11, FW - Math.max(0, x) - 1), 7);
+  }
+  g.fillStyle = '#2a1410'; g.fillRect(FX, FT, FW, 4); g.fillStyle = '#8a4a36'; g.fillRect(FX, FT, FW, 1);
+  // opening arch
+  const OX0 = 26, OW = 60, OT = 214;
+  g.fillStyle = '#140806'; g.fillRect(OX0 - 3, OT, OW + 6, FLOOR - 12 - OT);
+  g.beginPath(); g.ellipse(OX0 + OW / 2, OT + 2, OW / 2 + 3, 16, 0, Math.PI, 0); g.fill();
+  g.fillStyle = '#9a5a40'; for (let i = 0; i <= 8; i++) { const a = Math.PI + i * Math.PI / 8; g.fillRect(Math.round(OX0 + OW / 2 + Math.cos(a) * (OW / 2 + 6)) - 3, Math.round(OT + 2 + Math.sin(a) * 20) - 3, 6, 6); }
+  g.fillStyle = '#3a1c16'; g.fillRect(FX - 4, FLOOR - 12, FW + 8, 12); g.fillStyle = '#6a3a2c'; g.fillRect(FX - 4, FLOOR - 12, FW + 8, 2);
+  // shelf with ingots + rack with tools
+  g.fillStyle = '#4a2e1e'; g.fillRect(132, 128, 120, 6); g.fillStyle = '#6a442a'; g.fillRect(132, 128, 120, 2);
+  g.fillStyle = '#2a1a12'; g.fillRect(140, 134, 4, 8); g.fillRect(240, 134, 4, 8);
+  const ingot = (x, c, d) => { g.fillStyle = '#1a0f0c'; g.fillRect(x - 1, 117, 16, 11); g.fillStyle = c; g.fillRect(x, 119, 14, 9); g.fillStyle = d; g.fillRect(x, 125, 14, 3); g.fillStyle = 'rgba(255,255,255,.5)'; g.fillRect(x + 2, 120, 8, 1); };
+  ingot(142, '#ffd23f', '#c99a1c'); ingot(158, '#c9d1da', '#8a929e'); ingot(150, '#d98a4a', '#a35a26');
+  g.fillStyle = '#1a0f0c'; g.fillRect(196, 108, 12, 20); g.fillStyle = '#7fd4ff'; g.fillRect(198, 112, 8, 15); g.fillStyle = '#c9f0ff'; g.fillRect(199, 113, 2, 6); g.fillStyle = '#8a5a3a'; g.fillRect(199, 106, 6, 4);
+  g.fillStyle = '#1a0f0c'; g.fillRect(218, 112, 26, 16); g.fillStyle = '#6a4a2e'; g.fillRect(220, 114, 22, 14); g.fillStyle = '#ffd23f'; g.fillRect(224, 116, 4, 4); g.fillRect(232, 118, 4, 4); g.fillRect(228, 122, 4, 4);
+  // tool rack
+  g.fillStyle = '#4a2e1e'; g.fillRect(136, 168, 112, 5); g.fillStyle = '#6a442a'; g.fillRect(136, 168, 112, 1);
+  const tool = (x, kind) => {
+    g.fillStyle = '#1a0f0c'; g.fillRect(x, 166, 3, 3);
+    if (kind === 0) { g.fillStyle = '#7a4a24'; g.fillRect(x, 173, 3, 30); g.fillStyle = '#8a929e'; g.fillRect(x - 5, 197, 13, 8); g.fillStyle = '#c9d1da'; g.fillRect(x - 5, 197, 13, 2); }
+    if (kind === 1) { g.fillStyle = '#5a6070'; g.fillRect(x - 2, 173, 2, 34); g.fillRect(x + 3, 173, 2, 34); g.fillRect(x - 3, 205, 3, 4); g.fillRect(x + 3, 205, 3, 4); g.fillStyle = '#8a929e'; g.fillRect(x - 1, 173, 5, 3); }
+    if (kind === 2) { g.fillStyle = '#7a4a24'; g.fillRect(x, 173, 3, 10); g.fillStyle = '#ffd23f'; g.fillRect(x - 3, 182, 9, 2); g.fillStyle = '#c9d1da'; g.fillRect(x, 184, 3, 30); g.fillStyle = '#fff'; g.fillRect(x, 184, 1, 30); g.fillRect(x + 1, 214, 1, 2); }
+    if (kind === 3) { g.fillStyle = '#7a4a24'; g.fillRect(x, 173, 3, 26); g.fillStyle = '#8a929e'; g.fillRect(x - 6, 173, 9, 6); g.fillStyle = '#5a6070'; g.fillRect(x - 6, 177, 9, 2); }
+  };
+  tool(146, 0); tool(166, 1); tool(186, 2); tool(206, 3); tool(226, 2); tool(240, 0);
+  // water barrel
+  g.fillStyle = '#1a0f0c'; g.fillRect(262, 266, 30, 34); g.fillStyle = '#7a4a2a'; g.fillRect(264, 268, 26, 32); g.fillStyle = '#5a341c'; for (let x = 268; x < 290; x += 6) g.fillRect(x, 268, 1, 32);
+  g.fillStyle = '#5a6070'; g.fillRect(263, 274, 28, 3); g.fillRect(263, 292, 28, 3); g.fillStyle = '#3a6a9a'; g.fillRect(265, 268, 24, 3); g.fillStyle = '#7fb2ff'; g.fillRect(268, 268, 8, 1);
+  // anvil + stump
+  g.fillStyle = '#1a0f0c'; g.fillRect(AX + 7, 288, 34, 12); g.fillStyle = '#5a3820'; g.fillRect(AX + 8, 289, 32, 11); g.fillStyle = '#7a5030'; g.fillRect(AX + 8, 289, 32, 2); g.fillStyle = '#3e2614'; g.fillRect(AX + 16, 292, 1, 8); g.fillRect(AX + 28, 292, 1, 8);
+  g.fillStyle = '#12100f'; g.fillRect(AX - 7, ATOP - 1, 58, 10); g.fillRect(AX + 13, ATOP + 8, 22, 6); g.fillRect(AX + 7, ATOP + 13, 34, 6);
+  g.fillStyle = '#4a4e5a'; g.fillRect(AX + 2, ATOP, 48, 8); g.fillRect(AX - 6, ATOP, 10, 4); g.fillRect(AX - 2, ATOP + 4, 6, 2);
+  g.fillStyle = '#3a3d48'; g.fillRect(AX + 14, ATOP + 8, 20, 6); g.fillRect(AX + 8, ATOP + 14, 32, 4);
+  g.fillStyle = '#8a929e'; g.fillRect(AX - 6, ATOP, 56, 2); g.fillStyle = '#2a2c34'; g.fillRect(AX + 2, ATOP + 6, 48, 2);
+  // state
+  const sparks = [], embers = [];
+  let t = 0, prevP = 0, flash = 0, heat = 0, big = 0;
+  const HAM_UP = -2.0, HAM_DN = .25;
+  function burst(n, power) {
+    for (let i = 0; i < n; i++) { const a = -Math.PI / 2 + (Math.random() - .5) * 2.6; const v = (60 + Math.random() * 140) * power; sparks.push({ x: HIT.x + 2, y: HIT.y - 2, vx: Math.cos(a) * v + 20, vy: Math.sin(a) * v, l: .35 + Math.random() * .4 * power }); }
+  }
+  function strike(strong) { burst(strong ? 46 : 12, strong ? 1.5 : 1); heat = 1; flash = strong ? 1 : .35; if (strong) big = .4; }
+  function hammerAngle(p) {
+    if (p < .55) { const k = p / .55; return HAM_DN + (HAM_UP - HAM_DN) * (1 - (1 - k) * (1 - k)); }
+    if (p < .68) { const k = (p - .55) / .13; return HAM_UP + (HAM_DN - HAM_UP) * k * k; }
+    return HAM_DN - .12 * Math.sin((p - .68) / .32 * Math.PI);
+  }
+  function drawHammer(c, a) {
+    c.save(); c.translate(SH.x, SH.y); c.rotate(a); c.scale(1.25, 1.25);
+    c.fillStyle = '#1c1016'; c.fillRect(-2, -4, 14, 8); c.fillStyle = '#4a3b52'; c.fillRect(-1, -3, 12, 6); c.fillStyle = '#66547a'; c.fillRect(-1, -3, 12, 2);
+    c.fillStyle = '#1c1016'; c.fillRect(10, -5, 8, 10); c.fillStyle = '#3a2a20'; c.fillRect(11, -4, 6, 8);
+    c.fillStyle = '#1c1016'; c.fillRect(16, -2, 18, 4); c.fillStyle = '#8a5a2e'; c.fillRect(16, -1, 17, 2);
+    c.fillStyle = '#1c1016'; c.fillRect(30, -8, 10, 16); c.fillStyle = '#8a929e'; c.fillRect(31, -7, 8, 14); c.fillStyle = '#c9d1da'; c.fillRect(31, -7, 2, 14); c.fillStyle = '#5a6070'; c.fillRect(37, -7, 2, 14);
+    c.restore();
+  }
+  let lastSprites = null;
+  function draw(dt, sprites) {
+    t += dt; lastSprites = sprites;
+    const c = ctx; c.imageSmoothingEnabled = false;
+    c.drawImage(bg, 0, 0);
+    // fire in the opening
+    c.fillStyle = '#2a0c06'; c.fillRect(OX0, FLOOR - 26, OW, 14);
+    for (let x = 0; x < OW; x += 2) {
+      const h = 20 + 10 * Math.sin(x * .25 + t * 7) * Math.sin(x * .11 - t * 4.3) + 6 * Math.sin(t * 11 + x);
+      const base = FLOOR - 18, top = Math.round(base - Math.max(6, h));
+      const X = OX0 + x;
+      c.fillStyle = '#c2300f'; c.fillRect(X, top, 2, base - top);
+      c.fillStyle = '#ff7a1c'; c.fillRect(X, top + 5, 2, Math.max(0, base - top - 5));
+      c.fillStyle = '#ffd23f'; c.fillRect(X, top + 11, 2, Math.max(0, base - top - 11));
+      if (x > 14 && x < OW - 14) { c.fillStyle = '#fff2ae'; c.fillRect(X, top + 16, 2, Math.max(0, base - top - 16)); }
+    }
+    for (let x = 0; x < OW; x += 6) { c.fillStyle = (Math.floor(t * 5 + x) % 3) ? '#ff8a1e' : '#ffd23f'; c.fillRect(OX0 + x + 1, FLOOR - 16 + ((x * 7) % 3), 3, 2); }
+    // hot bar on the anvil
+    heat = Math.max(0, heat - dt * .25);
+    const hb = .55 + .45 * heat;
+    c.fillStyle = '#1a0806'; c.fillRect(HIT.x - 12, ATOP - 3, 30, 4);
+    c.fillStyle = `rgb(255,${(90 + 120 * heat) | 0},${(30 + 60 * heat) | 0})`; c.fillRect(HIT.x - 11, ATOP - 2, 28, 2);
+    // mole + hammer
+    const cyc = 1.25, p = (t % cyc) / cyc;
+    if (prevP < .68 && p >= .68) strike(false);
+    prevP = p;
+    const a = hammerAngle(p);
+    if (a < -.6) drawHammer(c, a);
+    c.drawImage(mole, MX, MY + (p > .68 && p < .76 ? 1 : 0), 22 * MS, 24 * MS);
+    if (a >= -.6) drawHammer(c, a);
+    // player
+    if (sprites) { c.save(); c.translate(236, FLOOR); c.scale(-2, 2); c.drawImage(sprites[0], -(OX + 6), -(OY + 20) + (Math.floor(t * 2) % 2 ? 0 : 0)); c.restore(); }
+    // embers from the furnace
+    if (Math.random() < dt * 14) embers.push({ x: OX0 + 10 + Math.random() * (OW - 20), y: FLOOR - 30, vy: -30 - Math.random() * 40, ph: Math.random() * 6, l: 1 });
+    for (let i = embers.length - 1; i >= 0; i--) { const e = embers[i]; e.y += e.vy * dt; e.l -= dt * .6; if (e.l <= 0) { embers.splice(i, 1); continue; } c.fillStyle = `rgba(255,${(150 + 80 * e.l) | 0},60,${e.l.toFixed(2)})`; c.fillRect(Math.round(e.x + Math.sin(t * 3 + e.ph) * 4), Math.round(e.y), 1, 1); }
+    // sparks
+    for (let i = sparks.length - 1; i >= 0; i--) {
+      const s = sparks[i]; s.vy += 420 * dt; s.x += s.vx * dt; s.y += s.vy * dt; s.l -= dt;
+      if (s.y > FLOOR) { s.y = FLOOR; s.vy *= -.35; s.vx *= .6; }
+      if (s.l <= 0) { sparks.splice(i, 1); continue; }
+      c.fillStyle = s.l > .3 ? '#fff6c8' : s.l > .15 ? '#ffd23f' : '#ff7a1c';
+      c.fillRect(Math.round(s.x), Math.round(s.y), 2, 1);
+      if (s.l > .25) c.fillRect(Math.round(s.x - s.vx * .012), Math.round(s.y - s.vy * .012), 1, 1);
+    }
+    // lighting: warm glows over a dark room
+    c.fillStyle = 'rgba(10,4,12,.3)'; c.fillRect(0, 0, VW, VH);
+    c.globalCompositeOperation = 'lighter';
+    const fl = .9 + .1 * Math.sin(t * 13) * Math.sin(t * 7.3);
+    let gr = c.createRadialGradient(OX0 + OW / 2, FLOOR - 30, 4, OX0 + OW / 2, FLOOR - 30, 230 * fl);
+    gr.addColorStop(0, 'rgba(255,140,50,.55)'); gr.addColorStop(.4, 'rgba(255,90,30,.18)'); gr.addColorStop(1, 'rgba(255,80,20,0)');
+    c.fillStyle = gr; c.fillRect(0, 0, 360, VH);
+    gr = c.createRadialGradient(HIT.x, HIT.y, 2, HIT.x, HIT.y, 70 + 40 * flash);
+    gr.addColorStop(0, `rgba(255,200,110,${(.25 + .5 * flash).toFixed(2)})`); gr.addColorStop(1, 'rgba(255,140,60,0)');
+    c.fillStyle = gr; c.fillRect(HIT.x - 120, HIT.y - 120, 240, 240);
+    c.globalCompositeOperation = 'source-over';
+    flash = Math.max(0, flash - dt * 3);
+    if (big > 0) { c.fillStyle = `rgba(255,240,200,${(big * .5).toFixed(2)})`; c.fillRect(0, 0, VW, VH); big = Math.max(0, big - dt * 2); }
+    drawVignette();
+  }
+  return { draw, strike };
+})();
+const FORGE_ICONS = {
+  speed: ['......kkkk..', '.....kyyyk..', '....kyyyk...', '...kyyyk....', '..kyyyykkk..', '..kyyyyyyyk.', '...kkkyyyk..', '.....kyyk...', '....kyyk....', '...kyyk.....', '...kyk......', '...kk.......'],
+  jump: ['..kkkkkkkk..', '..krrrrrrk..', '..kkkkkkkk..', '...kwwwwk...', '..kwkkkkwk..', '...kwwwwk...', '..kwkkkkwk..', '...kwwwwk...', '..kwkkkkwk..', '...kwwwwk...', '.kkkkkkkkkk.', '.kggggggggk.'],
+  dbl: ['............', '.....kk.....', '....kcck....', '...kcccck...', '..kcckkcck..', '..kkk..kkk..', '.....kk.....', '....kcck....', '...kcccck...', '..kcckkcck..', '..kkk..kkk..', '............'],
+  shield: ['.kkkkkkkkkk.', 'kyyyyyyyyyyk', 'kybbbbbbbbyk', 'kybBbbbbbbyk', 'kybBbbbbbbyk', 'kybBbbbbbbyk', '.kybbbbbbyk.', '.kybbbbbbyk.', '..kybbbbyk..', '...kybbyk...', '....kyyk....', '.....kk.....'],
+  magnet: ['............', '.kkkk..kkkk.', '.kwwk..kwwk.', '.kwwk..kwwk.', '.kkkk..kkkk.', '.krrk..krrk.', '.krrk..krrk.', '.krrkkkkrrk.', '.krrrrrrrrk.', '..krrrrrrk..', '...kkkkkk...', '............'],
+  slow: ['.kkkkkkkkkk.', '.kWWWWWWWWk.', '..kssssssk..', '..kssssssk..', '...kssssk...', '....kssk....', '....kcck....', '...kccsck...', '..kccssssk..', '..kcssssssk.', '.kWWWWWWWWk.', '.kkkkkkkkkk.'],
+};
+const FORGE_ICP = { k: '#1a1018', y: '#ffd23f', r: '#e63946', w: '#e8eef5', g: '#8a8f9e', c: '#9ad1ff', b: '#3a7bd5', B: '#7fb2ff', s: '#f2c14e', W: '#a0683a' };
+const FORGE_SAY = {
+  open: ['어서 와! 불이 뜨거울 때 두드려야지.', '오, 꽤 올라왔구먼. 뭘 손봐 줄까?', '위로 갈수록 함정이 고약해져. 단단히 준비해.', '파도 소리가 여기까지 들리는군. 서두르자고!'],
+  buy: ['탕! 탕! 훨씬 단단해졌어!', '좋아, 이 정도면 파도도 무섭지 않지.', '솜씨 좀 봐라, 반짝반짝하지?', '불맛 제대로 들었다!'],
+  poor: ['재료가 모자라는구먼. 보석을 더 모아 와.', '외상은 안 돼!'],
+  max: ['그건 더 손볼 데가 없어. 최고급이야.'],
+  shop: ['장신구도 내가 직접 만든 거야. 하나 골라 봐.'],
+  wear: ['잘 어울리는구먼!', '오, 멋쟁이가 됐어.'],
+};
+let sayTimer = 0;
+function forgeSay(kind) {
+  const el = $('fSay'); if (!el) return; const l = FORGE_SAY[kind]; el.textContent = l[Math.floor(Math.random() * l.length)];
+  el.classList.remove('pop'); void el.offsetWidth; el.classList.add('pop');
+}
+
 // ------------------------------------------------------------------ loop
 let last = performance.now();
 function songFor() { return screen === 'story' ? 0 : L ? themeIdx(L.f) : 0; }
@@ -1954,7 +2160,9 @@ function frame(now) {
     draw(); drawFade();
   } else if (screen === 'story') {
     drawStory(dt);
-  } else if (L && (screen === 'pause' || screen === 'rest' || screen === 'modal')) {
+  } else if (screen === 'rest' || (screen === 'modal' && screenBeforeModal === 'rest')) {
+    FORGE.draw(dt, sprite);
+  } else if (L && (screen === 'pause' || screen === 'modal')) {
     draw(); ctx.fillStyle = 'rgba(10,5,20,.35)'; ctx.fillRect(0, 0, VW, VH);
   } else {
     TITLE.draw(dt, menuSprite);
@@ -1966,6 +2174,6 @@ function frame(now) {
 document.querySelectorAll('.mute').forEach(b => b.onclick = () => { audio(); setMusic(!music.on); });
 setMusic(music.on);
 refreshMenu(); show('menu');
-if (location.hash === '#debug') window.__g = { get L() { return L; }, get P() { return P; }, startFloor, genFloor, show, play, get wallX() { return wallX; }, set wallX(v) { wallX = v; }, get liquidY() { return liquidY; }, set liquidY(v) { liquidY = v; }, S };
+if (location.hash === '#debug') window.__g = { get L() { return L; }, get P() { return P; }, startFloor, openRest, genFloor, show, play, get wallX() { return wallX; }, set wallX(v) { wallX = v; }, get liquidY() { return liquidY; }, set liquidY(v) { liquidY = v; }, S };
 requestAnimationFrame(frame);
 }

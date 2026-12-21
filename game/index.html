@@ -79,6 +79,46 @@ h1,h2,h3{font-family:Jua,"Gowun Dodum",sans-serif;font-weight:400;margin:0;line-
 @media (max-width:700px){.tcol{width:62%}#menu{padding-left:5%}}
 @media (max-height:440px){.tcol{gap:1.2vmin}.menu .btns{gap:4px}.menu .btn{min-height:40px}#menu .hint{display:none}}
 @media (prefers-reduced-motion:reduce){.menu .btn,.menu .btn::before{transition:none}}
+/* forge */
+.forge{justify-content:flex-end;align-items:stretch;padding:2.4vmin 2.4vmin 2.4vmin 0}
+.fpanel{width:53%;display:flex;flex-direction:column;gap:1.4vmin;padding:2vmin 2.2vmin;background:repeating-linear-gradient(0deg,#2a1912 0 22px,#251610 22px 24px),#2a1912;box-shadow:inset 0 0 0 3px #4d505c,inset 0 0 0 5px #1a1014,inset 0 6px 0 5px rgba(255,255,255,.04),0 1vmin 3vmin rgba(0,0,0,.5);clip-path:polygon(8px 0,calc(100% - 8px) 0,100% 8px,100% calc(100% - 8px),calc(100% - 8px) 100%,8px 100%,0 calc(100% - 8px),0 8px)}
+.fhead{display:flex;justify-content:space-between;align-items:center;gap:10px}
+.fhead h2{font-size:clamp(22px,5vmin,40px);color:#ffd9a8;text-shadow:0 3px 0 #5a1d0c,0 0 2vmin rgba(255,120,40,.45);letter-spacing:.04em}
+.fhead small{display:block;margin-top:.4vmin;font-size:clamp(11px,2.1vmin,15px);color:#c9a78a}
+.forge .coins{background:rgba(0,0,0,.35);border-radius:0;box-shadow:inset 0 0 0 2px rgba(255,255,255,.08)}
+.frow{display:flex;justify-content:space-between;align-items:center;gap:8px}
+.ftabs{display:flex;gap:4px}
+.ftab{min-height:38px;padding:4px 14px;font-family:Jua,sans-serif;font-size:clamp(14px,2.6vmin,19px);color:#c9a78a;background:#1a0f0b;box-shadow:inset 0 0 0 2px #3d2a20;clip-path:polygon(4px 0,calc(100% - 4px) 0,100% 4px,100% 100%,0 100%,0 4px)}
+.ftab.on{color:#2a1200;background:linear-gradient(#ffd27a,#e8a03a);box-shadow:inset 0 2px 0 #fff0c0,inset 0 -3px 0 #a8651c}
+.fgo{min-height:40px;padding:4px 16px;font-family:Jua,sans-serif;font-size:clamp(14px,2.8vmin,20px);color:#2a0d00;background:linear-gradient(#ff8a3d,#ff5a22);box-shadow:inset 0 2px 0 rgba(255,240,200,.55),inset 0 -4px 0 #b8360a;clip-path:polygon(4px 0,calc(100% - 4px) 0,100% 4px,100% calc(100% - 4px),calc(100% - 4px) 100%,4px 100%,0 calc(100% - 4px),0 4px)}
+.fgo:hover,.fgo:focus-visible{filter:brightness(1.12);outline:none}
+.forge .ups{display:flex;flex-direction:column;gap:.8vmin}
+.forge .up{display:flex;flex-direction:row;align-items:center;gap:1.6vmin;padding:.9vmin 1.2vmin;background:rgba(10,5,4,.45);border:0;border-radius:0;box-shadow:inset 0 0 0 2px rgba(255,200,150,.07),inset 0 -3px 0 rgba(0,0,0,.3)}
+.forge .up.hit{animation:hit .5s}
+@keyframes hit{0%{background:rgba(255,200,110,.55)}100%{background:rgba(10,5,4,.45)}}
+.uico{position:static;width:clamp(26px,5.4vmin,40px);height:auto;image-rendering:pixelated;flex:none;filter:drop-shadow(0 2px 0 rgba(0,0,0,.5))}
+.utx{flex:1;display:flex;flex-direction:column;gap:.3vmin}
+.forge .up h3{font-size:clamp(15px,2.9vmin,21px);color:#fff1dc}
+.forge .up p{margin:0;font-size:clamp(11px,2vmin,14px);color:#c9a78a;line-height:1.25}
+.forge .lv{gap:3px}.forge .lv i{width:14px;height:7px;border-radius:0;background:#3a261c;clip-path:polygon(2px 0,calc(100% - 2px) 0,100% 100%,0 100%)}
+.forge .lv i.f{background:linear-gradient(#fff0a0,#ffd23f 40%,#c98a1c)}
+.buy{flex:none;min-width:clamp(64px,13vmin,96px);min-height:40px;display:flex;align-items:center;justify-content:center;gap:4px;font-family:Jua,sans-serif;font-size:clamp(15px,2.8vmin,20px);color:#2a0d00;background:linear-gradient(#ffd27a,#f0a23a);box-shadow:inset 0 2px 0 #fff3c8,inset 0 -4px 0 #a8651c;clip-path:polygon(4px 0,calc(100% - 4px) 0,100% 4px,100% calc(100% - 4px),calc(100% - 4px) 100%,4px 100%,0 calc(100% - 4px),0 4px)}
+.buy .ico{position:static;width:1em;height:1em}
+.buy:hover,.buy:focus-visible{filter:brightness(1.1);outline:none;transform:translateY(-1px)}
+.buy.poor{filter:saturate(.25) brightness(.75)}
+.buy.done{background:#3a2a22;color:#8a7466;box-shadow:inset 0 0 0 2px #4a362a}
+.forge .grid{grid-template-columns:repeat(auto-fill,minmax(96px,1fr));gap:8px}
+.forge .card{background:rgba(10,5,4,.45);border:0;border-radius:0;box-shadow:inset 0 0 0 2px rgba(255,200,150,.08);color:#fff1dc}
+.forge .card.sel{background:rgba(120,80,20,.35);box-shadow:inset 0 0 0 2px #ffd23f}
+.forge .card .pr{color:#ffd27a}
+.fsay{position:absolute;left:5%;bottom:39%;max-width:38%;padding:1.1vmin 1.7vmin;font-family:Jua,sans-serif;font-size:clamp(12px,2.5vmin,18px);line-height:1.35;color:#2a1608;background:#fff3dc;border:2px solid #2a1608;box-shadow:0 4px 0 rgba(0,0,0,.35)}
+.fsay::before,.fsay::after{content:"";position:absolute;left:18%;width:0;height:0;border:7px solid transparent}
+.fsay::before{bottom:-17px;border-top:9px solid #2a1608}
+.fsay::after{bottom:-13px;border-top:9px solid #fff3dc;left:calc(18% + 0px);border-width:7px;transform:scale(.72);transform-origin:50% 0}
+.fsay.pop{animation:say .25s ease-out}
+@keyframes say{0%{transform:translateY(6px) scale(.92);opacity:0}100%{transform:none;opacity:1}}
+.fsay:empty{display:none}
+@media (prefers-reduced-motion:reduce){.fsay.pop,.forge .up.hit{animation:none}}
 /* panels */
 .panel{flex-direction:column;background:rgba(16,8,28,.94);padding:2.4vmin 3vmin;gap:1.6vmin}
 .phead{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
@@ -199,10 +239,19 @@ h1,h2,h3{font-family:Jua,"Gowun Dodum",sans-serif;font-weight:400;margin:0;line-
     </div>
   </div>
 
-  <div id="rest" class="layer panel">
-    <div class="phead"><h2 id="rTitle">휴게실</h2><div class="coins"><span><canvas class="ico icoGem" width="7" height="7" style="position:static"></canvas><b class="wGem">0</b></span><span><canvas class="ico icoStar" width="7" height="7" style="position:static"></canvas><b class="wStar">0</b></span></div><button class="btn main" id="rGo" style="font-size:20px">문 열고 출발</button></div>
-    <div class="tabs"><button class="tab on" id="rtUp">강화</button><button class="tab" id="rtShop">장신구 상점</button></div>
-    <div class="scroll" id="rBody"></div>
+  <div id="rest" class="layer forge">
+    <div class="fsay" id="fSay" aria-live="polite"></div>
+    <div class="fpanel">
+      <div class="fhead">
+        <div><h2>대장간</h2><small id="rTitle">다음은 10F</small></div>
+        <div class="coins"><span><canvas class="ico icoGem" width="7" height="7" style="position:static"></canvas><b class="wGem">0</b></span><span><canvas class="ico icoStar" width="7" height="7" style="position:static"></canvas><b class="wStar">0</b></span></div>
+      </div>
+      <div class="frow">
+        <div class="ftabs"><button class="ftab on" id="rtUp">강화</button><button class="ftab" id="rtShop">장신구</button></div>
+        <button class="fgo" id="rGo">문 열고 출발 ▶</button>
+      </div>
+      <div class="scroll" id="rBody"></div>
+    </div>
   </div>
 
   <div id="how" class="layer panel">
