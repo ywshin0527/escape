@@ -1290,7 +1290,9 @@ function draw() {
   if (flash > 0) { ctx.fillStyle = `rgba(255,255,255,${flash * 2})`; ctx.fillRect(0, 0, VW, VH); flash -= 1 / 60; }
   // danger overlay
   const d = Math.max(0, 1 - (P.x - wallX) / 110);
-  $('danger').style.opacity = screen === 'play' ? d.toFixed(2) : 0;
+  const dEl = $('danger'), dTh = THEMES[themeIdx(L.f)], dc = dTh.rainbow ? '#ff595e' : dTh.liquid[1];
+  if (dEl.dataset.c !== dc) { dEl.dataset.c = dc; dEl.style.background = `linear-gradient(90deg,${dc}99,transparent)`; }
+  dEl.style.opacity = screen === 'play' ? d.toFixed(2) : 0;
   if (screen === 'play') { const w = Math.max(0, Math.min(1, 1 - (P.x - wallX) / 320)); const el = $('hWave'); el.style.width = (w * 100).toFixed(0) + '%'; el.parentNode.classList.toggle('hot', w > .72); }
 }
 function celestial(cx, cy, th) {
