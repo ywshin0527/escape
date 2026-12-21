@@ -875,11 +875,9 @@ function stats() {
   const u = S.up; const th = L ? L.th : THEMES[0];
   return { run: 125 * (1 + .07 * u.speed), jump: 354 * (1 + .05 * u.jump), dbl: u.dbl > 0, magnet: [0, 34, 56, 80][u.magnet], slow: 1 - .08 * u.slow, grav: th.lowg ? 780 : 950 };
 }
-let newToastF = 0;
 function startFloor(f) {
   SOLID[14] = 0; reveal = 0; cloudT.clear(); togState = 0; togT = 0; SOLID[18] = 1; SOLID[19] = 0;
   L = genFloor(f);
-  if (L.newest && newToastF !== f) { newToastF = f; setTimeout(() => { if (screen === 'play') toast('NEW! ' + elemName(L.th, L.newest)); }, 900); }
   const st = stats();
   P = { x: 2 * T, y: 0, w: 12, h: 20, vx: 0, vy: 0, g: 1, ground: false, face: 1, coyote: 0, buf: 0, jumps: 0, mode: 'run', boost: 0, launched: false, shield: S.up.shield, inv: 0, sq: 0, gtile: 0, t: 0, held: null };
   // place on ground
