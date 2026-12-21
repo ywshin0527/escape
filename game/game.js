@@ -1,4 +1,4 @@
-// 바닥은 용암 99층 — pixel platform runner (demo)
+// Escape99 — pixel platform runner (demo)
 {
 'use strict';
 const DATA = window.GAME_DATA;
