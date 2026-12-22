@@ -257,7 +257,7 @@ function floorHazard(L) {
 const floorCache = new Map();
 function genFloor(f) {
   if (floorCache.has(f)) return regen(f, floorCache.get(f));
-  const D = Math.min(1, (f - 1) / 98), want = f === 99 ? 70 : 15 + 40 * D ** .8 + 14 * Math.max(0, (D - .5) / .5) ** 1.3;
+  const D = Math.min(1, (f - 1) / 98), want = f === 99 ? 72 : 18 + 44 * D ** .8 + 14 * Math.max(0, (D - .5) / .5) ** 1.3;
   let best = 0, bd = 1e9;
   for (let v = 0; v < 14; v++) { const d = Math.abs(floorHazard(genFloorSeed(f, v)) - want); if (d < bd) { bd = d; best = v; } }
   floorCache.set(f, best);
@@ -273,7 +273,7 @@ function genFloorSeed(f, variant) {
   const late = f >= 90, jj = f - 90;
   const mustN = final ? 46 : late ? (4 + Math.floor(jj / 2)) + (2 + Math.floor(jj / 3)) + 2 + 3 : 0;
   const len = (final ? 210 : Math.min(175, 72 + f * 1.05 + ri(0, 12)) * (f >= 90 ? 1.45 : f >= 50 ? 1.35 + (f - 50) / 40 * .65 : 1)) + mustN * 9; // from 50F floors grow up to about twice as long
-  const cols = Math.ceil(len) + 90 + mustN * 8 + (final ? 80 : 0);
+  const cols = Math.ceil(len) + 240 + mustN * 8 + (final ? 80 : 0);
   const map = new Uint8Array(cols * R);
   const E = { gems: [], stars: [], cannons: [], planes: [], orbs: [], movers: [], foes: [], traps: [], geysers: [], bubbles: [], vines: [], sleds: [], tornados: [], jets: [], portals: [], levers: [], cranes: [], rails: [], zones: [], shooters: [], bars: [], droppers: [], leapers: [], winds: [], vents: [], bumpers: [], uniq: [], toggles: false };
   const set = (x, y, v) => { if (x >= 0 && x < cols && y >= 0 && y < R) map[y * cols + x] = v; };
@@ -432,8 +432,8 @@ function genFloorSeed(f, variant) {
     for (let k = must.length - 1; k > 0; k--) { const r = Math.floor(rnd() * (k + 1)); [must[k], must[r]] = [must[r], must[k]]; }
   }
   let i = 0, bigCount = 0, acc = .5;
-  const pH = .5 + .55 * D + .45 * LD;
-  while ((x < endX || must.length) && x < cols - 60) {
+  const pH = .6 + .6 * D + .45 * LD;
+  while ((x < endX || must.length) && x < cols - 150) {
     let s;
     if (must.length && (final || i % 2 === 0)) s = must.shift();
     else if (order) { s = order[i]; if (i >= order.length) { order = null; s = 'flat'; } }
@@ -446,14 +446,14 @@ function genFloorSeed(f, variant) {
     if (s.startsWith('u:')) uniqSeg(s.slice(2), false, G); else SEG[s]();
     // later floors: obstacles come in packs, not one at a time
     if (!order && !final && (s.startsWith('u:') || HZ.some(h => h[0] === s) || engPool.includes(s))) {
-      const reps = (rnd() < D * 1.1 ? 1 : 0) + (rnd() < D * D ? 1 : 0) + (rnd() < .6 * LD ? 1 : 0);
-      for (let r = 0; r < reps && x < cols - 70; r++) {
+      const reps = (rnd() < .12 + D * 1.1 ? 1 : 0) + (rnd() < .05 + D * D * 1.2 ? 1 : 0) + (rnd() < .7 * LD ? 1 : 0);
+      for (let r = 0; r < reps && x < cols - 150; r++) {
         if ((uPool.length || olderU.length) && rnd() < .35) { const pool = uPool.length ? uPool : olderU; uniqSeg(pool[Math.floor(rnd() * pool.length)], false, G); continue; }
         let e = wpick(HZ); if (e === 'engine') e = engPool.length ? engPool[Math.floor(rnd() * engPool.length)] : 'spikes'; if (['plane', 'cannon', 'ceiling'].includes(e)) e = 'walker';
         SEG[e]();
       }
     }
-    if (!order && HZ.some(h => h[0] === s || s === newest || engPool.includes(s)) && rnd() < .25 + .7 * D) { const e = wpick([['flyer', 2], ['popspike', 1], ['spikes', 2], ['walker', 1.5]]); SEG[e](); }
+    if (!order && HZ.some(h => h[0] === s || s === newest || engPool.includes(s)) && rnd() < .35 + .65 * D) { const e = wpick([['flyer', 2], ['popspike', 1], ['spikes', 2], ['walker', 1.5]]); SEG[e](); }
   }
   // back half: pack extra spikes and flyers into long plain runs (in place, so the floor gets denser, not longer)
   if (LD > 0) {
