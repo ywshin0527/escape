@@ -272,7 +272,7 @@ function genFloorSeed(f, variant) {
   const D = Math.min(1, (f - 1) / 98);
   const late = f >= 90, jj = f - 90;
   const mustN = final ? 46 : late ? (4 + Math.floor(jj / 2)) + (2 + Math.floor(jj / 3)) + 2 + 3 : 0;
-  const len = (final ? 210 : Math.min(175, 72 + f * 1.05 + ri(0, 12))) + mustN * 9;
+  const len = (final ? 210 : Math.min(175, 72 + f * 1.05 + ri(0, 12)) * (f >= 90 ? 1.45 : f >= 50 ? 1.35 + (f - 50) / 40 * .65 : 1)) + mustN * 9; // from 50F floors grow up to about twice as long
   const cols = Math.ceil(len) + 90 + mustN * 8 + (final ? 80 : 0);
   const map = new Uint8Array(cols * R);
   const E = { gems: [], stars: [], cannons: [], planes: [], orbs: [], movers: [], foes: [], traps: [], geysers: [], bubbles: [], vines: [], sleds: [], tornados: [], jets: [], portals: [], levers: [], cranes: [], rails: [], zones: [], shooters: [], bars: [], droppers: [], leapers: [], winds: [], vents: [], bumpers: [], uniq: [], toggles: false };
@@ -444,6 +444,15 @@ function genFloorSeed(f, variant) {
     i++;
     if (['plane', 'cannon', 'ceiling'].includes(s)) { if (bigCount >= (late ? 5 : 2)) s = 'gap'; else bigCount++; }
     if (s.startsWith('u:')) uniqSeg(s.slice(2), false, G); else SEG[s]();
+    // later floors: obstacles come in packs, not one at a time
+    if (!order && !final && (s.startsWith('u:') || HZ.some(h => h[0] === s) || engPool.includes(s))) {
+      const reps = (rnd() < D * 1.1 ? 1 : 0) + (rnd() < D * D ? 1 : 0) + (rnd() < .6 * LD ? 1 : 0);
+      for (let r = 0; r < reps && x < cols - 70; r++) {
+        if ((uPool.length || olderU.length) && rnd() < .35) { const pool = uPool.length ? uPool : olderU; uniqSeg(pool[Math.floor(rnd() * pool.length)], false, G); continue; }
+        let e = wpick(HZ); if (e === 'engine') e = engPool.length ? engPool[Math.floor(rnd() * engPool.length)] : 'spikes'; if (['plane', 'cannon', 'ceiling'].includes(e)) e = 'walker';
+        SEG[e]();
+      }
+    }
     if (!order && HZ.some(h => h[0] === s || s === newest || engPool.includes(s)) && rnd() < .25 + .7 * D) { const e = wpick([['flyer', 2], ['popspike', 1], ['spikes', 2], ['walker', 1.5]]); SEG[e](); }
   }
   // back half: pack extra spikes and flyers into long plain runs (in place, so the floor gets denser, not longer)
@@ -474,6 +483,20 @@ function genFloorSeed(f, variant) {
     const pl = { x: (a0 + 1) * T, y: h * T - 10, home: (a0 + 1) * T, state: 'idle', vy: 0, x0: (a0 + 1) * T, y0: h * T - 10, end: (x - 3) * T }; E.planes.push(pl);
     E.boss = { x0: a0 * T, x1: x * T, gy: h * T, w: 56, h: 96, x: (a0 + 34) * T, min: (a0 + 22) * T, max: (x - 5) * T - 56, y: 0, vy: 0, vx: -40, hp: 3, st: 'walk', t: 0, n: 0, inv: 0, need: 'plane', respawn: 0, shots: [], waves: [], star: null, plane: pl, active: false, dead: false, deadT: 0 };
     E.zones.push([a0 - 2, x + 2]);
+  }
+  // checkpoint flags on long floors (50F+): one at the middle, two from 75F
+  E.flags = [];
+  if (f >= 50 && !final) {
+    const fr = f >= 90 ? [1 / 4, 2 / 4, 3 / 4] : f >= 75 ? [1 / 3, 2 / 3] : [1 / 2];
+    for (const q of fr) {
+      const c0 = Math.floor(x * q);
+      for (let i = 0; i < x; i++) { const c = c0 + (i % 2 ? -(i + 1) / 2 : i / 2); if (c < Math.max(20, c0 * .6) || c > x - 10) continue;
+        if (E.zones.some(z => c >= z[0] - 2 && c <= z[1] + 2)) continue;
+        let gy = -1; for (let y = 2; y < R; y++) { const v = get(c, y); if (v) { gy = v === 1 || v === 7 || v === 6 ? y : -1; break; } }
+        if (gy < 0 || !SOLID[get(c - 1, gy)] || !SOLID[get(c + 1, gy)] || get(c, gy - 1) || get(c, gy - 2)) continue;
+        E.flags.push({ x: c * T, y: gy * T, on: false }); break;
+      }
+    }
   }
   flat(4);
   const door = { x: (x + 1) * T, y: (h - 3) * T };
@@ -520,9 +543,22 @@ function genFloorSeed(f, variant) {
 
 // ------------------------------------------------------------------ floor 99 boss: the Lava King
 // hit 1: ride the plane onto his head · hit 2: eat the giant star, grow, stomp his head · hit 3: the plane again
-let bossCP = 0;
+let bossCP = 0, cpX = 0, cpF = 0;
 const bossLock = () => L && L.E.boss && L.E.boss.active && !L.E.boss.dead;
+function flagsUpdate() {
+  for (const fl of L.E.flags || []) if (!fl.on && P.mode === 'run' && P.x > fl.x) { fl.on = true; cpX = fl.x; cpF = L.f; toast('중간 지점! 여기서 다시 시작해요'); SFX.door(); burst(fl.x + 4, fl.y - 30, ['#ffd23f', '#ffffff'], 14, 100, 2); }
+}
+function drawFlags(cx, cy, lights) {
+  for (const fl of L.E.flags || []) {
+    const x = Math.round(fl.x - cx), y = Math.round(fl.y - cy); if (x < -30 || x > VW + 30) continue;
+    ctx.fillStyle = '#1a1423'; ctx.fillRect(x - 1, y - 40, 4, 40); ctx.fillStyle = '#c9d1da'; ctx.fillRect(x, y - 39, 2, 39);
+    const w = Math.round(Math.sin(tFloor * 6) * 2), c = fl.on ? '#ffd23f' : '#e63946';
+    ctx.fillStyle = '#1a1423'; ctx.fillRect(x + 2, y - 40, 16, 11); ctx.fillStyle = c; ctx.fillRect(x + 2, y - 39, 15 + w, 9); ctx.fillStyle = '#ffffff'; ctx.fillRect(x + 6, y - 36, 4, 3);
+    if (fl.on) lights.push({ x: x + 8, y: y - 34, r: 40, i: .7, c: '#ffd23f', a: .3 });
+  }
+}
 function bossUpdate(dt) {
+  flagsUpdate();
   const B = L.E.boss; if (!B) return;
   const run = P.mode === 'run', pl = B.plane;
   if (!B.active && P.x > B.x0 - T) {
@@ -596,6 +632,7 @@ function growBig() { P.big = 9; P.y -= 20; P.x -= 6; P.w = 24; P.h = 40; P.inv =
 function shrink() { if (!(P.big > 0) && P.h === 20) return; P.big = 0; P.x += 6; P.y += 20; P.w = 12; P.h = 20; beep(400, .2, 'square', .03, -300); }
 function bigTick(dt) { if (P.big > 0) { P.big -= dt; if (P.big <= 0) shrink(); } }
 function drawBoss(cx, cy, lights) {
+  drawFlags(cx, cy, lights);
   const B = L.E.boss; if (!B) return;
   const K = '#1a1423', t = tFloor, R_ = (x, y, w, h, c) => { ctx.fillStyle = c; ctx.fillRect(Math.round(x), Math.round(y), w, h); };
   // locked gate bars on the door
@@ -1357,8 +1394,10 @@ function startFloor(f) {
   // place on ground
   let gy = 0; while (gy < R && !SOLID[L.get(2, gy)]) gy++; P.y = gy * T - P.h;
   if (f !== 99) bossCP = 0;
+  if (cpF !== f) { cpF = f; cpX = 0; }
+  if (cpX && !(f === 99 && bossCP)) { P.x = cpX; let by = 0; const bc = Math.floor((cpX + 6) / T); while (by < R && !SOLID[L.get(bc, by)]) by++; P.y = by * T - P.h; L.E.flags.forEach(fl => { if (fl.x <= cpX) fl.on = true; }); }
   if (f === 99 && bossCP) { P.x = bossCP; let by = 0; const bc = Math.floor((bossCP + 6) / T); while (by < R && !SOLID[L.get(bc, by)]) by++; P.y = by * T - P.h; }
-  wallX = bossCP && f === 99 ? bossCP - 9 * T : -T * 4; liquidY = R * T - 20; tFloor = 0; S.score = S.scoreAt || 0; combo = { n: 0, t: 0 }; texts = []; hitstop = 0; parts = []; crumbleT.clear(); rainbow = []; pops = []; floorPop(f);
+  wallX = bossCP && f === 99 ? bossCP - 9 * T : cpX ? cpX - 12 * T : -T * 4; liquidY = R * T - 20; tFloor = 0; S.score = S.scoreAt || 0; combo = { n: 0, t: 0 }; texts = []; hitstop = 0; parts = []; crumbleT.clear(); rainbow = []; pops = []; floorPop(f);
   cam.x = Math.max(0, P.x - 120); cam.y = Math.max(0, Math.min(R * T - VH, P.y - VH * .55));
   sprite = spriteSet();
   void st; updateHud(true);
