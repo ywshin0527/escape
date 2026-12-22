@@ -250,7 +250,7 @@ function floorHazard(L) {
     if (!any) sc += .5;
   }
   sc += E.traps.length * 3 + E.foes.length * 2 + E.shooters.length * 3 + E.bars.length * 3 + E.droppers.length * 2 + E.leapers.length * 3 + E.winds.length * 2 + E.vents.length * 1.5 + E.cannons.length;
-  sc += E.movers.filter(m => m.kind === 'sink' || m.kind === 'fall').length * 1.5 + E.uniq.length * 3;
+  sc += E.movers.filter(m => m.kind === 'sink' || m.kind === 'fall').length * 1.5 + E.uniq.length * 3 + E.mimics.length * 3;
   return sc / Math.max(8, cols) * 100;
 }
 // several candidate layouts per floor; keep the one closest to a steadily rising difficulty curve
@@ -275,7 +275,7 @@ function genFloorSeed(f, variant) {
   const len = (final ? 210 : Math.min(175, 72 + f * 1.05 + ri(0, 12)) * (f >= 90 ? 1.45 : f >= 50 ? 1.35 + (f - 50) / 40 * .65 : 1)) + mustN * 9; // from 50F floors grow up to about twice as long
   const cols = Math.ceil(len) + 240 + mustN * 8 + (final ? 80 : 0);
   const map = new Uint8Array(cols * R);
-  const E = { gems: [], stars: [], cannons: [], planes: [], orbs: [], movers: [], foes: [], traps: [], geysers: [], bubbles: [], vines: [], sleds: [], tornados: [], jets: [], portals: [], levers: [], cranes: [], rails: [], zones: [], shooters: [], bars: [], droppers: [], leapers: [], winds: [], vents: [], bumpers: [], uniq: [], toggles: false };
+  const E = { gems: [], stars: [], cannons: [], planes: [], orbs: [], movers: [], foes: [], traps: [], geysers: [], bubbles: [], vines: [], sleds: [], tornados: [], jets: [], portals: [], levers: [], cranes: [], rails: [], zones: [], shooters: [], bars: [], droppers: [], leapers: [], winds: [], vents: [], bumpers: [], uniq: [], mimics: [], toggles: false };
   const set = (x, y, v) => { if (x >= 0 && x < cols && y >= 0 && y < R) map[y * cols + x] = v; };
   const get = (x, y) => (x >= 0 && x < cols && y >= 0 && y < R) ? map[y * cols + x] : 0;
   let x = 0, h = 17;
@@ -338,6 +338,7 @@ function genFloorSeed(f, variant) {
     toggle(intro) { flat(3); const a = x; const n = intro ? 4 : 6; for (let k = 0; k < n; k++) { const v = k % 2 ? 19 : 18; set(x, h, v); set(x + 1, h, v); gem(x, h - 2); x += 2; if (k < n - 1) x += 2; } E.toggles = true; E.zones.push([a - 1, x + 1]); flat(3); },
     bumper(intro) { flat(3); const a = x; const pf = Math.max(h + 1, Math.min(21, h + 3)); for (let k = 0; k < 7; k++) col(x++, pf); E.bumpers.push({ x: (a + 3.5) * T, y: pf * T - 11, sq: 0 }); for (let k = 0; k < 3; k++) gem(a + 2 + k * 2, h - 5 - k); h = Math.max(7, h - 3); E.zones.push([a - 1, x + 1]); flat(4, { gems: true }); },
     chaser(intro) { flat(2); const a = x; flat(intro ? 8 : 11, { gems: true }); E.foes.push({ type: 'chase', x: (a + 7) * T, y: (h - 6) * T, y0: (h - 6) * T, spd: (intro ? 32 : 40) + 40 * D, dead: false, dt: 0, t: rnd() * 5, face: -1 }); flat(2); },
+    mimic() { flat(3); const a = x; flat(9, { gems: true }); E.mimics.push({ x: (a + 4) * T, y: h * T, gy: h * T, st: 'door', t: 0, vx: 0, vy: 0, ground: true, cd: 0, face: -1, sq: 0 }); E.zones.push([a, x]); flat(2); },
     troll() { const k = ['hammer', 'trapdoor', 'popspike', 'arrow', 'crusher', 'axe'][Math.floor(rnd() * (f > 4 ? 6 : 3))]; SEG[k](); },
     hammer() { flat(2); const a = x; flat(11, { gems: true }); E.traps.push({ k: 'hammer', tx: (a - 1) * T, lo: (a + 2) * T, hi: (a + 8) * T, gy: h * T, st: 'wait' }); E.zones.push([a, x]); },
     trapdoor() { flat(4); const a = x; const w = ri(2, 3); for (let k = 0; k < w; k++) { for (let y = h; y < R; y++) set(x, y, 16); x++; } E.traps.push({ k: 'trapdoor', x: a * T, w, row: h, st: 'wait' }); flat(4); },
@@ -420,7 +421,7 @@ function genFloorSeed(f, variant) {
   };
   const wpick = list => { const tot = list.reduce((s, p) => s + p[1], 0); let r = rnd() * tot; for (const p of list) { r -= p[1]; if (r <= 0) return p[0]; } return list[0][0]; };
   const LD = Math.max(0, (f - 50) / 49); // back half: extra obstacle pressure
-  const HZ = [['troll', f > 1 ? 3 + 5 * D + 6 * LD : 0], ['engine', engPool.length ? 3 + 6 * D + 5 * LD : 0], ['gap', 4], ['spikes', 4], ['hop', 3], ['walker', 3], ['flyer', f > 2 ? 3 : 0], ['crumble', f > 3 ? 2 : 0], ['mover', f > 4 ? (th.movers ? 4 : 2) : 0], ['ceiling', f > 4 ? 1.5 : 0], ['plane', f > 4 ? 1 : 0], ['ice', th.ice ? 3 : 0], ['sticky', th.sticky ? 2 : 0]];
+  const HZ = [['troll', f > 1 ? 3 + 5 * D + 6 * LD : 0], ['engine', engPool.length ? 3 + 6 * D + 5 * LD : 0], ['gap', 4], ['spikes', 4], ['hop', 3], ['walker', 3], ['flyer', f > 2 ? 3 : 0], ['crumble', f > 3 ? 2 : 0], ['mover', f > 4 ? (th.movers ? 4 : 2) : 0], ['ceiling', f > 4 ? 1.5 : 0], ['plane', f > 4 ? 1 : 0], ['mimic', f >= 20 ? 1 + 2.5 * D : 0], ['ice', th.ice ? 3 : 0], ['sticky', th.sticky ? 2 : 0]];
   const CALM = [['flat', 3], ['step', 4], ['spring', 2], ['speed', 2], ['cannon', 1.5]];
   // last ten floors: a rotating guaranteed mix; floor 99 holds every element, gadget and trap
   let must = [];
@@ -498,6 +499,8 @@ function genFloorSeed(f, variant) {
       }
     }
   }
+  // a fake door waiting just before the real one
+  if (f >= 25 && !final && rnd() < .35 + .4 * D) SEG.mimic();
   flat(4);
   const door = { x: (x + 1) * T, y: (h - 3) * T };
   flat(10);
@@ -539,6 +542,66 @@ function genFloorSeed(f, variant) {
   // skyline for parallax
   const sky = [0, 1].map(l => Array.from({ length: 80 }, () => rnd()));
   return { f, th, cols, map, get, set, E, door, sky, startY: 0, newest };
+}
+
+// ------------------------------------------------------------------ fake door (mimic): looks like the exit, wakes up and hops at you; stomp its head
+function mimicUpdate(dt) {
+  const E = L.E; if (!E.mimics) return; const run = P.mode === 'run', D = dif();
+  for (const m of E.mimics) {
+    if (m.st === 'dead') { m.t += dt; continue; }
+    m.t += dt;
+    if (m.st === 'door') {
+      if (run && P.x + P.w > m.x - 64 && P.x < m.x + 48 && Math.abs(P.y + P.h - m.gy) < 70) { m.st = 'wake'; m.t = 0; beep(140, .25, 'sawtooth', .05, -60); shake = Math.max(shake, .12); }
+      continue;
+    }
+    if (m.st === 'wake') { if (m.t > .55) { m.st = 'hunt'; m.t = 0; m.cd = .2; texts.push({ x: m.x + 16, y: m.y - 52, s: '가짜 문!', t: 0, big: true }); } }
+    // hunt: hop toward the player
+    if (m.st === 'hunt') {
+    m.cd -= dt;
+    if (m.ground && m.cd <= 0) { const dir = P.x + 6 > m.x + 16 ? 1 : -1; m.face = dir; m.vx = dir * (95 + 50 * D); m.vy = -(260 + 60 * D); m.ground = false; m.cd = .75 - .25 * D; beep(220, .06, 'square', .03, 120); }
+    m.vy += 900 * dt;
+    let nx = m.x + m.vx * dt;
+    if (solidAt(nx + (m.vx > 0 ? 31 : 1), m.y - 10) || solidAt(nx + (m.vx > 0 ? 31 : 1), m.y - 40)) { m.vx = -m.vx * .5; nx = m.x; }
+    m.x = nx;
+    let ny = m.y + m.vy * dt;
+    if (m.vy > 0 && (solidAt(m.x + 4, ny) || solidAt(m.x + 28, ny))) { ny = Math.floor(ny / T) * T; m.vy = 0; m.vx = 0; if (!m.ground) { m.ground = true; m.sq = .15; burst(m.x + 16, ny - 2, ['#ffffff', '#c9b8a0'], 5, 50, 1); } }
+    else if (m.vy !== 0) m.ground = false;
+    m.y = ny; if (m.sq > 0) m.sq -= dt;
+    if (m.y > R * T + 60) { m.st = 'dead'; continue; }
+    }
+    // contact: stomp the head, or get bitten
+    if (run && overlapP(m.x + 3, m.y - 46, 26, 46)) {
+      if (P.vy > 30 && P.y + P.h - (m.y - 46) < 12) {
+        m.st = 'dead'; m.t = 0; P.vy = -360; P.bounced = true; P.ground = false; hitstop = .06; shake = Math.max(shake, .2);
+        texts.push({ x: m.x + 16, y: m.y - 56, s: '깡!', t: 0, big: true }); beep(1200, .05, 'square', .06, -400); setTimeout(() => beep(600, .12, 'triangle', .05, -200), 40);
+        burst(m.x + 16, m.y - 46, ['#ffd23f', '#ffffff', '#7a4f36'], 18, 140, 2); S.score += 150;
+        for (let k = 0; k < 3; k++) E.gems.push({ x: m.x + 4 + k * 10, y: m.y - 30 - (k % 2) * 8 });
+      } else die('enemy');
+    }
+  }
+}
+function drawMimics(cx, cy, lights) {
+  const E = L.E; if (!E.mimics) return; const K = '#1a1423', th = L.th, t = tFloor;
+  const R_ = (x, y, w, h, c) => { ctx.fillStyle = c; ctx.fillRect(Math.round(x), Math.round(y), w, h); };
+  for (const m of E.mimics) {
+    const x = Math.round(m.x - cx), y = Math.round(m.y - cy) - 48; if (x < -60 || x > VW + 60) continue;
+    if (m.st === 'door') { drawDoor(x, y, th); continue; }
+    if (m.st === 'dead') {
+      if (m.t > 1.2) continue; ctx.save(); ctx.globalAlpha = Math.max(0, 1 - m.t / 1.2); ctx.translate(x + 16, y + 48); ctx.rotate(Math.min(1.4, m.t * 4) * (m.face || 1)); ctx.translate(-16, -48);
+      drawDoor(0, 0, th); R_(6, 14, 6, 2, K); R_(20, 14, 6, 2, K); R_(7, 11, 4, 2, K); R_(21, 17, 4, 2, K); ctx.restore(); continue;
+    }
+    const shakeX = m.st === 'wake' ? Math.round(Math.sin(t * 60) * 2) : 0, sq = m.sq > 0 ? m.sq * 1.4 : 0;
+    ctx.save(); ctx.translate(x + 16 + shakeX, y + 48); ctx.scale(1 + sq * .6, 1 - sq); ctx.translate(-16, -48);
+    // body = the door, mouth splits it open
+    R_(-2, -2, 36, 50, K); R_(0, 0, 32, 48, th.tile[2]); R_(4, 6, 24, 42, '#5b3a29');
+    const open = m.st === 'wake' ? Math.min(1, m.t / .5) * 6 : 8 + Math.round(Math.sin(t * 10) * 2);
+    R_(4, 22, 24, open, '#2a0d14'); for (let k = 0; k < 6; k++) { R_(5 + k * 4, 22, 2, 3, '#ffffff'); R_(7 + k * 4, 22 + open - 3, 2, 3, '#ffffff'); }
+    if (m.st === 'hunt') { R_(10, 22 + open - 4, 8, 3, '#ff5f7a'); R_(16, 22 + open - 2, 6, 3, '#ff5f7a'); }
+    R_(6, 8, 7, 7, '#ffffff'); R_(19, 8, 7, 7, '#ffffff'); const lk = P.x + 6 > m.x + 16 ? 3 : 1; R_(6 + lk, 10, 3, 3, K); R_(19 + lk, 10, 3, 3, K); R_(5, 6, 9, 2, K); R_(18, 6, 9, 2, K);
+    R_(23, 34, 3, 3, '#ffd23f');
+    ctx.restore();
+    lights.push({ x: x + 16, y: y + 24, r: 40, i: .5, c: '#ff5f7a', a: .25 });
+  }
 }
 
 // ------------------------------------------------------------------ floor 99 boss: the Lava King
@@ -1470,7 +1533,7 @@ function update(dt) {
   else if (P.mode === 'crane') craneUpdate(dt);
   else if (P.mode === 'rail') railUpdate(dt);
   else runUpdate(dt, st);
-  if (P.mode !== 'dead' && P.mode !== 'exit') { gadgets(dt); trapsUpdate(dt); elemsUpdate(dt); uniqUpdate(dt); bossUpdate(dt); bigTick(dt); }
+  if (P.mode !== 'dead' && P.mode !== 'exit') { gadgets(dt); trapsUpdate(dt); elemsUpdate(dt); uniqUpdate(dt); bossUpdate(dt); mimicUpdate(dt); bigTick(dt); }
 
   // collectibles
   const cx = P.x + P.w / 2, cy = P.y + P.h / 2;
@@ -1713,6 +1776,7 @@ function draw() {
   drawElems(cx, cy, lights);
   drawUniq(cx, cy, lights);
   drawBoss(cx, cy, lights);
+  drawMimics(cx, cy, lights);
   for (const e of L.E.foes) drawFoe(e, cx, cy, th);
   for (const o of L.E.orbs) drawOrb(o.x - cx, o.y - cy, o.dir);
   for (const c of L.E.cannons) drawCannon(c.x - cx, c.y - cy, c);
